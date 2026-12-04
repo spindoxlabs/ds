@@ -21,7 +21,6 @@ updates:
       - "/libs/ds-obs"
       - "/libs/governance"
       - "/services/connector"
-      - "/services/dataset-api-fiware-adapter"
       - "/services/dataset-api-mock"
       - "/services/edc-extensions"
       - "/services/federated-catalog"

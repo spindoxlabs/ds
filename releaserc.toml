@@ -42,7 +42,6 @@ version_toml = [
   "services/provenance/pyproject.toml:project.version",
   "services/federated-catalog/pyproject.toml:project.version",
   "services/dataset-api-mock/pyproject.toml:project.version",
-  "services/dataset-api-fiware-adapter/pyproject.toml:project.version",
   "libs/ds-auth/pyproject.toml:project.version",
   "libs/ds-edc/pyproject.toml:project.version",
   "libs/governance/pyproject.toml:project.version",

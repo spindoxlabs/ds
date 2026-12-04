@@ -144,6 +144,8 @@ describing what it does, its interfaces and its constraints.
 | `schemas/` | JSON Schema for the YAML shapes that cross a repository boundary |
 | `docs/` | the published site |
 
+The FIWARE adapter has moved out of this repository.
+
 ---
 
 ## Reading further

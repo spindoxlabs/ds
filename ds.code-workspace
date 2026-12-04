@@ -13,8 +13,7 @@
     { "path": "services/edc-connector", "name": "edc-connector" },
     { "path": "services/edc-extensions", "name": "edc-extensions" },
     { "path": "services/caddy", "name": "caddy" },
-    { "path": "services/keycloak", "name": "keycloak" },
-    { "path": "services/dataset-api-fiware-adapter", "name": "dataset-api-fiware-adapter" }
+    { "path": "services/keycloak", "name": "keycloak" }
   ],
   "settings": {
     "python.analysis.extraPaths": [

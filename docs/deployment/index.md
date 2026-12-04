@@ -47,7 +47,6 @@ human-facing host has no authentication in front of it at all.
 | cert-manager, ingress controller | Cluster-wide singletons owned by the platform |
 | `caddy` | Dev-only reverse proxy. Its DID rewrite and API fan-in become native Ingress rules — see [Exposure](exposure.md) |
 | `dataset-api-mock` | Dev fixture. The real dataset API is **participant-operated and external**; the charts carry its URL and nothing else |
-| `dataset-api-fiware-adapter` | A plugin loaded through entry points, not a deployable unit |
 | `edc-extensions` | A Java library, already shaded into the EDC image |
 
 ## Topology
