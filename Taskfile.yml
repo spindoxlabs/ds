@@ -107,7 +107,7 @@ tasks:
       # celine's `rec-registry` and `dataset-api` from sibling checkouts whose
       # paths are optional (`REC_REGISTRY_PATH`, `DATASET_API_PATH`), so on a
       # machine without them this task would fail on somebody else's source.
-      # `task dataset-api:start` owns that stack.
+      # `services/dataset-api-mock/fixtures/seed.sh` builds and starts that stack.
       - |
         set -e
         for f in docker-compose.*.yml; do

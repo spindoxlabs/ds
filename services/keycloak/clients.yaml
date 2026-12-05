@@ -459,6 +459,10 @@ clients:
   # checks `svc-dataset-api` (`docker-compose.dataset-api.yml`,
   # `CELINE_OIDC_AUDIENCE`), which is not declared in this realm, and the data
   # plane is reached with EDR tokens rather than realm-issued ones in any case.
+  # What the dataset API needs to administer itself (`dataset.admin`, audience
+  # `svc-dataset-api`) is granted by whoever owns `dataset.*` in the realm:
+  # `clients.dataspaces.yaml` in a realm ds owns, celine-policies'
+  # `clients.ds-host.yaml` in a host realm.
   # `libs/ds-auth/src/ds_auth/bundles.py` says the same thing about the
   # vocabulary: `dataset.*` belongs to the data-plane service and is here only
   # because ds service clients call it.

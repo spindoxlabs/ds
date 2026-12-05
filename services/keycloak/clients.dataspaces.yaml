@@ -59,10 +59,12 @@ scopes:
   # own `svc-dataset-api`; ds declaring it there too would be a second copy of
   # another project's vocabulary, drifting by description (#14).
   #
-  # In *this* realm the only client granted any of it is `svc-ds-e2e` below, so
-  # the family travels with the harness. Nothing here is granted to a ds service:
-  # the data plane is reached with an EDR token plus `Edc-Contract-Agreement-Id`,
-  # or with no token at all on the plain path.
+  # In *this* realm two clients are granted any of it: `svc-ds-e2e` below, so the
+  # family travels with the harness, and `svc-ds-dataset-api`, the real dataset
+  # API's own identity, given exactly what a host realm gives it (see its entry
+  # under the grants). No ds service presents it: the data plane is reached with
+  # an EDR token plus `Edc-Contract-Agreement-Id`, or with no token at all on
+  # the plain path.
   - name: dataset.admin
     description: Full access to Dataset service (includes restricted datasets)
   - name: dataset.query
@@ -155,3 +157,19 @@ clients:
   - client_id: svc-ds-identity-registry
     default_scopes:
       - identity-registry.admin
+
+  # **The real dataset API's own identity, as a host realm grants it.** The
+  # service validates tokens against `svc-dataset-api`
+  # (`docker-compose.dataset-api.yml`, `CELINE_OIDC_AUDIENCE`) and its own
+  # `dataset-cli import catalogue` authenticates as `CELINE_OIDC_CLIENT_ID`, this
+  # client. Without both grants `fixtures/seed.sh` died on `401 Audience doesn't
+  # match`, so nothing that needs the real data plane could run against this
+  # realm. A host realm grants the same two in celine-policies'
+  # `clients.ds-host.yaml`; keep them equal. `svc-dataset-api` is an audience
+  # here, not a client: nothing in this realm declares it, and the sync warns
+  # and still writes the mapper, as it does for any external audience.
+  - client_id: svc-ds-dataset-api
+    default_scopes:
+      - dataset.admin
+    extra_audiences:
+      - svc-dataset-api
