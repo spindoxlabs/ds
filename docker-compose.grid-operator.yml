@@ -153,6 +153,10 @@ services:
       connector-db-create-grid-operator:
         condition: service_completed_successfully
     environment:
+      # As the service it migrates for: unset is production (ProductionGuard),
+      # where the migrations refuse the dev keys (connector `0015`). The
+      # Taskfile loads `.env.local` (`DS_ENV=dev`) for the local topology.
+      DS_ENV: ${DS_ENV:-}
       CONNECTOR_ROLE: provider
       CONNECTOR_DATABASE_URL: postgresql+asyncpg://postgres:${POSTGRES_PASSWORD:-postgres}@172.17.0.1:35432/connector_grid_operator
     networks: [dataspaces]
@@ -180,6 +184,10 @@ services:
       provenance-db-create-grid-operator:
         condition: service_completed_successfully
     environment:
+      # As the service it migrates for: unset is production (ProductionGuard),
+      # where the migrations refuse the dev keys (connector `0015`). The
+      # Taskfile loads `.env.local` (`DS_ENV=dev`) for the local topology.
+      DS_ENV: ${DS_ENV:-}
       PROVENANCE_DATABASE_URL: postgresql+asyncpg://postgres:${POSTGRES_PASSWORD:-postgres}@172.17.0.1:35432/provenance_grid_operator
     networks: [dataspaces]
 

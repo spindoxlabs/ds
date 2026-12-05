@@ -185,7 +185,11 @@ connections, then creates one database if it does not exist. Idempotent; every d
 on `service_completed_successfully`, so a failure stops that branch cleanly.
 
 **`*-db-init`** — the service's own image running `alembic upgrade head`. Idempotent. If it
-fails, the service that owns the database does not start.
+fails, the service that owns the database does not start. It states `DS_ENV: ${DS_ENV:-}`
+exactly as its service does: a migration can refuse a dev default outside dev (connector
+`0015` refuses the dev at-rest keys), so an init container without it migrated as
+production while its service ran as dev. `libs/ds-e2e/tests/test_every_ds_container_states_ds_env.py`
+checks every ds-built service in every compose file.
 
 The EDC databases have no `*-db-init`: the EDC creates its own schema at boot.
 
