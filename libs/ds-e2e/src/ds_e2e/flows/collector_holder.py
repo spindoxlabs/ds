@@ -50,6 +50,7 @@ import uuid
 from typing import Any
 
 from ds_e2e.consent import (
+    CONSENT_COLLECTOR_READ_SCOPE,
     CONSENT_PROVISION_SCOPE,
     WRITE_AND_READ_BACK,
     key_assertion,
@@ -765,7 +766,15 @@ class CollectorHolderFlow(BaseFlow):
         release = s.grid_release_offer_id
         step = "the list read says who withdrew"
 
-        unlisted, body = self._decisions(release, self.consumer)
+        # The read-back's own scope (ADR-0026 §4), asked for like the write
+        # above: without it the scope refuses first, and the step would say
+        # nothing about the relation it exists to check (ADR-0021).
+        reader = self.http.bearer_headers_for(
+            s.consumer_org_client_id,
+            s.consumer_org_client_secret,
+            CONSENT_COLLECTOR_READ_SCOPE,
+        )
+        unlisted, body = self._decisions(release, reader)
         if unlisted != 403 or "not an accepted consent collector" not in _detail(body):
             result.fail_step(
                 step,

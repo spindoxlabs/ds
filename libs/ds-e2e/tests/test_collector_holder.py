@@ -14,6 +14,7 @@ import pytest
 
 from ds_e2e.cli import FlowName
 from ds_e2e.config import E2ESettings
+from ds_e2e.consent import CONSENT_COLLECTOR_READ_SCOPE
 from ds_e2e.flows import FAST_FLOWS, FLOW_REGISTRY
 from ds_e2e.flows.collector_holder import (
     POD_DUAL,
@@ -255,8 +256,15 @@ def _holder_lists(settings, **override):
         query = dict(up.parse_qsl(up.urlparse(url).query))
         if "/consent/admin/subject-shares" in url:
             return 200, [{"offer_id": settings.grid_release_offer_id, "id": member_row}]
-        if headers == {"Authorization": "Bearer consumer"}:
+        if headers == READ_BACK:
             return unlisted
+        if headers == {"Authorization": "Bearer consumer"}:
+            # As the connector answers a token without the read-back's scope
+            # (ADR-0026 §4): the scope refuses before the relation is asked.
+            return 403, {
+                "detail": "Missing required permission: "
+                "connector.consent.collector.read or connector.admin"
+            }
         start = ordered.index(query["cursor"]) + 1 if "cursor" in query else 0
         limit = int(query["limit"])
         page = ordered[start : start + limit]
@@ -269,8 +277,49 @@ def _holder_lists(settings, **override):
     return raw
 
 
-def test_the_list_read_passes_when_it_agrees_with_the_read_back(settings):
+#: The consumer organisation's token for the read-back's own scope.
+READ_BACK = {"Authorization": "Bearer consumer-read-back"}
+
+
+def _lists(settings, raw) -> CollectorHolderFlow:
+    """The flow, its consumer organisation able to ask for the read-back scope."""
+    flow, http = _flow(settings, raw)
+
+    def token(client_id, _secret, scope):
+        if (client_id, scope) == (
+            settings.consumer_org_client_id,
+            CONSENT_COLLECTOR_READ_SCOPE,
+        ):
+            return READ_BACK
+        return {"Authorization": "Bearer some-other-token"}
+
+    http.bearer_headers_for.side_effect = token
+    return flow
+
+
+@pytest.mark.rule("D-20")
+def test_the_unlisted_organisation_asks_with_the_read_back_scope(settings):
+    """ADR-0026 §4: `/consent/admin/decisions` takes `connector.consent.collector.read`.
+
+    Asked with the consumer's EDC token instead, the scope refuses first and the
+    step never reaches the relation it exists to check — which is how it failed
+    live from 2026-10-05 until this test.
+    """
+    flow = _lists(settings, _holder_lists(settings))
+    result = FlowResult(flow_name="collector-holder")
+    flow._check_decisions_list(result)
+    assert _step(result, "the list read says who withdrew").status == "PASS"
+
+    # The old way — the consumer's EDC token — gets the scope's refusal: a FAIL.
     flow, _ = _flow(settings, _holder_lists(settings))
+    flow.http.bearer_headers_for.return_value = {"Authorization": "Bearer consumer"}
+    result = FlowResult(flow_name="collector-holder")
+    flow._check_decisions_list(result)
+    assert _step(result, "the list read says who withdrew").status == "FAIL"
+
+
+def test_the_list_read_passes_when_it_agrees_with_the_read_back(settings):
+    flow = _lists(settings, _holder_lists(settings))
     result = FlowResult(flow_name="collector-holder")
     flow._check_decisions_list(result)
     step = _step(result, "the list read says who withdrew")
@@ -303,7 +352,7 @@ def test_the_list_read_fails_on_what_it_exists_to_catch(settings, case):
             "entries": {settings.partner_member_id: [{"state": "granted"}]}
         },
     }[case]
-    flow, _ = _flow(settings, _holder_lists(settings, **override))
+    flow = _lists(settings, _holder_lists(settings, **override))
     result = FlowResult(flow_name="collector-holder")
     flow._check_decisions_list(result)
     assert _step(result, "the list read says who withdrew").status == "FAIL"
@@ -319,7 +368,7 @@ def test_a_page_that_repeats_a_subject_fails(settings):
             return listed(method, url.split("&cursor=")[0], body, headers)
         return status, answer
 
-    flow, _ = _flow(settings, raw)
+    flow = _lists(settings, raw)
     result = FlowResult(flow_name="collector-holder")
     flow._check_decisions_list(result)
     assert _step(result, "the list read says who withdrew").status == "FAIL"
