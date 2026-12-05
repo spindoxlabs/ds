@@ -118,6 +118,14 @@ services:
   # Keycloak is 9080 for the same reason: 4318 and 16686 are the ports any other
   # collector on this machine would also want.
   #
+  # **Below 32768, outside the kernel's ephemeral range** (`ip_local_port_range`,
+  # 32768–60999 by default). They were 34318 and 36686, inside it: an outbound
+  # connection the burst of a stack start opens can be handed that very port as
+  # its local end, and `docker compose up` then fails with "address already in
+  # use" although nothing listens there — measured on a cold start, twice. The
+  # 3xxxx convention stays; the prefix is 31.
+  # `libs/ds-e2e/tests/test_jaeger_ports_are_not_ephemeral.py` keeps it so.
+  #
   # **`MEMORY_MAX_TRACES` is not a tuning knob, it is the thing that stops this
   # container from eating the machine.** `--memory.max-traces` defaults to
   # *unbounded* — the in-memory store keeps every trace it is ever sent, and
@@ -135,13 +143,13 @@ services:
       COLLECTOR_OTLP_ENABLED: "true"
       MEMORY_MAX_TRACES: "10000"
     ports:
-      # OTLP/HTTP in. `172.17.0.1:34318` resolves identically from the host and
+      # OTLP/HTTP in. `172.17.0.1:31318` resolves identically from the host and
       # from a container, which is what lets a service be moved between `dev:*`
       # and `docker:*` without changing the endpoint (ADR-0007).
-      - "34318:4318"
+      - "31318:4318"
       # The UI. Proxied at http://tracing.dataspaces.localhost by Caddy as well;
       # the host port stays because `task dev:*` runs services outside the network.
-      - "36686:16686"
+      - "31686:16686"
     networks: [dataspaces]
 
   # ── Writable host directories the services own ──────────────────────────────

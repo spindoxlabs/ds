@@ -212,7 +212,7 @@ http://keycloak.dataspaces.localhost {
 #
 # Named rather than left on a host port, because the user's rule for anything
 # browser-facing here is a Caddy domain (ADR-0007's host-binding table).
-# The published :36686 stays as well: `task dev:*` runs services as host
+# The published :31686 stays as well: `task dev:*` runs services as host
 # processes outside this network, and a developer reading traces then is not
 # necessarily going through the gateway.
 #
@@ -222,7 +222,7 @@ http://keycloak.dataspaces.localhost {
 # exports to whatever collector the cluster already has, behind whatever that
 # cluster already requires.
 http://tracing.dataspaces.localhost {
-	reverse_proxy 172.17.0.1:36686
+	reverse_proxy 172.17.0.1:31686
 }
 
 # ── SSO host — oauth2-proxy's own endpoints ──────────────────────────────────
