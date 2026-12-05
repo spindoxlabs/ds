@@ -129,6 +129,27 @@ def _hides_subject(event: DomainEventORM, visibility: Visibility) -> bool:
     return event.subject_id is not None and not visibility.shows(event.subject_id)
 
 
+def _hides_acting_subject(event: DomainEventORM, visibility: Visibility) -> bool:
+    """Whether `user_did` is a subject of this event the operator may not see named.
+
+    `user_did` is the person acting for the consumer, and ADR-0031 leaves it as
+    stored. But a per-subject read names its subject as the actor too — both data
+    planes send `user_id = subject_id`, and the connector falls back to the
+    subject — so withholding `subject_id` and printing `user_did` named the very
+    person `L-19` withholds. Withheld exactly when it is one of the event's own
+    subjects and that subject is withheld; an actor who is not a subject of the
+    event is unchanged.
+    """
+    user = (event.payload or {}).get("user_did")
+    if not isinstance(user, str) or visibility.shows(user):
+        return False
+    payload = event.payload or {}
+    subjects = {event.subject_id}
+    for field, _ in _READ_SUBJECT_LISTS:
+        subjects.update(payload.get(field) or [])
+    return user in subjects
+
+
 def _operator_payload(event: DomainEventORM, visibility: Visibility) -> dict | None:
     """An event as an operator may see it (`L-19`): own members named, all counted.
 
@@ -138,12 +159,16 @@ def _operator_payload(event: DomainEventORM, visibility: Visibility) -> dict | N
     ``None`` when nothing changes, which projects as stored.
     """
     hide = _hides_subject(event, visibility)
-    if event.event_type != "QueryExecuted" and not hide:
+    withhold_user = _hides_acting_subject(event, visibility)
+    if event.event_type != "QueryExecuted" and not hide and not withhold_user:
         return None
     payload = dict(event.payload or {})
     if hide:
         payload.pop("subject_id", None)
         payload["subject_withheld"] = True
+    if withhold_user:
+        payload.pop("user_did", None)
+        payload["user_withheld"] = True
     if event.event_type != "QueryExecuted":
         return payload
     for field, count in _READ_SUBJECT_LISTS:

@@ -116,7 +116,12 @@ revocation, a query, of any event type — and in three places an operator reads
   when some recorded event's `subject_id` is its IRI; organisations are Agents too and stay.
 
 `user_did` (the person acting for a consumer) and `acted_by` (who decided, by opaque realm
-`sub`) are not subjects of the data and are unchanged, as in `L-18`.
+`sub`) are not subjects of the data and are unchanged, as in `L-18` — **except** where
+`user_did` *is* one of the event's subjects. A per-subject read names its subject as the
+actor too (both data planes send `user_id = subject_id`, and the connector falls back to
+the subject), so `GET /prov/events` withholds `user_did` as it withholds that subject, with
+`ds:userWithheld: true` in its place; otherwise withholding `subject_id` would be undone by
+the next field. In the graph the actor's Agent node is the subject's node, already left out.
 
 The subject sees, in `GET /prov/my/events`, a read whose served subjects include them (or
 their pseudonym). The read is projected with **only themselves** in it, without the

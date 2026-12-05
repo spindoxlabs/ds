@@ -155,3 +155,40 @@ async def test_the_registry_is_asked_once_per_subject_per_request(client):
     lookup = client._transport.app.state.membership_lookup
     await client.get("/prov/events", headers=FOREIGN)
     assert [did for _, did in lookup.asked] == [MEMBER]
+
+
+@pytest.mark.rule("L-19", "D-20")
+@pytest.mark.asyncio
+async def test_a_subject_named_as_the_actor_is_withheld_too(client):
+    """A per-subject read names its subject twice: `subject_id` and `user_did`.
+
+    Both data planes send `user_id = subject_id`, and the connector falls back to
+    the subject, so the operator view withheld `subject_id` and printed the same
+    DID as `ds:userDid`. An actor who is not a subject of the event — a person
+    of the consumer's — stays named.
+    """
+    actor = "did:web:consumer.example.org:users:analyst"
+    for event in (
+        {**READ, "event_id": "read-self", "user_did": MEMBER},
+        {
+            **READ,
+            "event_id": "read-served",
+            "subject_id": None,
+            "user_did": MEMBER,
+            "served_subject_ids": [MEMBER],
+        },
+        {**READ, "event_id": "read-analyst", "user_did": actor},
+    ):
+        r = await client.post("/prov/events", json=event)
+        assert r.status_code == 201, r.text
+
+    params = {"event_type": "QueryExecuted"}
+    own = (await client.get("/prov/events", params=params, headers=COMMUNITY)).json()
+    assert MEMBER in {e.get("ds:userDid") for e in own["@graph"]}
+
+    for headers in (FOREIGN, SERVICE):
+        body = (await client.get("/prov/events", params=params, headers=headers)).json()
+        assert MEMBER not in str(body)
+        withheld = [e for e in body["@graph"] if e.get("ds:userWithheld") is True]
+        assert len(withheld) == 2
+        assert actor in {e.get("ds:userDid") for e in body["@graph"]}
