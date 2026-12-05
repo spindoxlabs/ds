@@ -234,6 +234,7 @@ with `spec["…"]`, so omitting either was a `KeyError` out of the unauthenticat
 | `task -d services/dataset-api-mock debug` | debugpy on `:30902` |
 | `./services/dataset-api-mock/fixtures/seed.sh` | bring up and seed the **real** dataset-api stack instead |
 | `task -d services/dataset-api-mock test` | the unit suite |
+| `task build` | the image, **from `uv.lock`** (`uv export --frozen`), so it runs the versions the suite ran; `services/dataset-api-mock/tests/test_image_installs_the_lock.py` keeps it so |
 | `task -d services/dataset-api-mock lint` | ruff over `src/` and `tests/` |
 
 The unit suite's core is **what this PEP does with a decision** — the half of the

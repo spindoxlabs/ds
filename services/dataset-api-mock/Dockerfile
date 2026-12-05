@@ -10,18 +10,25 @@ COPY --from=ghcr.io/astral-sh/uv:latest /uv /usr/local/bin/uv
 # Installed BY PATH so they land non-editable: the runtime stage carries only
 # /opt/venv, and an editable install leaves a .pth pointing at a /build that no
 # longer exists there.
+#
+# Every version comes from this unit's uv.lock — the one its tests ran
+# against. Resolving pyproject.toml afresh at build time took whatever was
+# newest that day: FastAPI 0.165.1 against a lock of 0.139.0, whose own
+# telemetry raised on every request and left the image unhealthy.
+# `uv export --frozen` reads the lock without resolving and without needing the
+# path dependencies; `--no-emit-local` leaves them to the path installs, and
+# `-c` holds their own dependencies to the same pins.
+COPY services/dataset-api-mock/pyproject.toml services/dataset-api-mock/uv.lock /build/svc/
+RUN cd /build/svc && \
+    uv export --frozen --no-dev --no-emit-project --no-emit-local --no-hashes \
+      -o /build/requirements.lock.txt
 COPY libs/ds-auth/ /build/ds-auth/
 COPY libs/governance/ /build/governance/
 COPY libs/ds-obs/ /build/ds-obs/
 RUN uv venv /opt/venv && \
     uv pip install --python /opt/venv/bin/python \
+      -r /build/requirements.lock.txt -c /build/requirements.lock.txt \
       /build/ds-auth /build/governance /build/ds-obs
-
-# Everything else comes from pyproject.toml and from nowhere else. --no-sources
-# makes uv treat the ds-* entries as plain requirements instead of following
-# [tool.uv.sources] to ../../libs; the installs above already satisfy them.
-COPY services/dataset-api-mock/pyproject.toml /build/
-RUN uv pip install --python /opt/venv/bin/python --no-sources -r /build/pyproject.toml
 
 FROM python:3.12-slim AS runtime
 LABEL org.opencontainers.image.description="mock dataset-api for standalone dataspace tests"
