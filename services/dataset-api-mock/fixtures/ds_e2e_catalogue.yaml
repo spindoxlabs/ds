@@ -130,8 +130,16 @@ datasets:
           # The canonical form — `row_filters`, not `userFilterColumn`. The
           # legacy spelling is what let the EDR path resolve nothing and serve
           # every row, so the fixture must not use it.
+          #
+          # **Both layers, as `governance-rec/governance.yaml` declares them.**
+          # The real dataset-api refuses a restricted dataset with an undeclared
+          # layer (`403 row_policy_undeclared`, GS-10, `ROW_FILTERS_DEFAULT=deny`),
+          # and the fixture stated only the person layer: every EDR read through
+          # the real plane came back empty while the mock served it.
           rowFilters:
             - handler: rec_registry
               args:
                 column: device_id
+            - handler: allow_all
+              binds: organization
     access_level: restricted

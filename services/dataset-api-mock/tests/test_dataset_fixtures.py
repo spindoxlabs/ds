@@ -109,6 +109,41 @@ def test_the_unowned_device_belongs_to_nobody():
     assert any(row["device_id"] == "ds-e2e-METER-9999" for row in DATASETS[GATED]["rows"])
 
 
+CATALOGUE_FIXTURE = REC_FIXTURE.parent / "ds_e2e_catalogue.yaml"
+
+
+def test_the_real_planes_catalogue_declares_the_row_policy_governance_declares():
+    """Both layers, as `governance.yaml` states them, on the real dataset-api.
+
+    `fixtures/seed.sh` imports this hand-resolved catalogue into the real
+    dataset-api. It stated only the person layer, and that service refuses a
+    restricted dataset whose organization layer is undeclared
+    (`row_policy_undeclared`): every EDR read through the real plane was empty
+    while the mock, which reads only the first filter, served it.
+    """
+    catalogue = yaml.safe_load(CATALOGUE_FIXTURE.read_text())["datasets"]
+    declared = catalogue[GATED]["lineage"]["facets"]["governance"]["rowFilters"]
+    expected = yaml.safe_load(GOVERNANCE.read_text())["sources"][GATED]["row_filters"]
+    assert declared == expected
+
+
+def test_every_area_of_the_rec_fixture_is_one_primary_substation():
+    """rec-registry schema 0.7, which the registry enforces on import.
+
+    An area is a `boundary` and exactly one topology node, a
+    `primary_substation` with the boundary's id. A 0.5 fixture was refused with
+    `invalid_area_boundary`, so `seed.sh` stopped before the real plane had a
+    registry to resolve members against.
+    """
+    community = yaml.safe_load(REC_FIXTURE.read_text())["community"]
+    nodes = {node["id"]: node for node in community.get("topology") or []}
+    for name, area in community["areas"].items():
+        boundary = area.get("boundary") or {}
+        assert boundary.get("source") and boundary.get("id"), f"area {name} has no boundary"
+        assert area["topology"] == [boundary["id"]], name
+        assert nodes[boundary["id"]]["type"] == "primary_substation", name
+
+
 # ── A dataset must say enough to be served ────────────────────────────────────
 
 

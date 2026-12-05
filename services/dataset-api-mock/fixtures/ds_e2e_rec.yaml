@@ -13,11 +13,11 @@
 # The sensor ids are what `device_id` holds in `ds_e2e.meters_15m`.
 
 version: "1.0"
-schema_version: "0.5"
+schema_version: "0.7"
 
 metadata:
   created: "2026-07-28"
-  updated: "2026-07-28"
+  updated: "2026-12-05"
   updated_by: "ds-e2e"
   description: REC fixture whose members are the ds dev subjects
 
@@ -43,11 +43,24 @@ community:
       name: ds E2E Distribution Operator
       country: IT
 
+  # Schema v0.7: one area is one primary substation, a `boundary` and exactly
+  # one topology node of type `primary_substation` with the boundary's id. The
+  # registry refuses an area without both (`invalid_area_boundary`). The code is
+  # a placeholder, not a real substation.
   areas:
     main:
       name: main
+      boundary:
+        source: gse_cabine_primarie
+        id: "DS001E00001"
       topology:
         - "DS001E00001"
+
+  topology:
+    - id: "DS001E00001"
+      type: primary_substation
+      name: "Primary Substation main"
+      operator_id: ds_e2e_dso
 
 
 members:
