@@ -766,9 +766,17 @@ async def _dataspace_query(
         purpose=[p.strip() for p in (purpose or "").split(",") if p.strip()],
         dataset_ids=[DATASETS[n]["asset_id"] for n in dataset_names],
     )
+    purposes = [p.strip() for p in (purpose or "").split(",") if p.strip()]
+    refusal = {
+        "consumer_id": consumer_did,
+        "agreement_id": agreement_id,
+        "transfer_id": transfer_id,
+        "purpose": purposes,
+    }
     if not decision.allowed:
         # The reason is ds's, and it is safe to relay: it names the gate, never
-        # who else holds the agreement.
+        # who else holds the agreement. Recorded first, best-effort (ADR-0031).
+        await _audit_refusal(DATASETS[dataset_names[0]]["asset_id"], decision.reason, **refusal)
         raise HTTPException(403, f"Refused by ds: {decision.reason}")
 
     rows, spec = await _rows_for(dataset_names)
@@ -776,10 +784,17 @@ async def _dataspace_query(
     if verdict is None or not verdict.allowed:
         # The envelope allowed, this dataset did not — or ds never mentioned it.
         # Either way nothing here has been permitted to serve it.
-        raise HTTPException(403, f"Refused by ds: {verdict.reason if verdict else 'dataset_undecided'}")
+        reason = verdict.reason if verdict else "dataset_undecided"
+        await _audit_refusal(spec["asset_id"], reason, **refusal)
+        raise HTTPException(403, f"Refused by ds: {reason}")
 
     if verdict.row_filter is not None:
-        rows = _apply_row_filter(rows, verdict.row_filter)
+        try:
+            rows = _apply_row_filter(rows, verdict.row_filter)
+        except HTTPException:
+            # This plane's own refusal: it could not apply the filter.
+            await _audit_refusal(spec["asset_id"], "row_filter_unenforceable", **refusal)
+            raise
 
     await _audit_query(
         dataset_id=spec["asset_id"],
@@ -807,8 +822,70 @@ async def _dataspace_query(
         authorized_subject_ids=(list(verdict.row_filter.subject_dids) if verdict.row_filter is not None else None),
         # The release link (ds ADR-0027): echoed verbatim, opaque to this PEP.
         decision_ref=decision.decision_ref,
+        # ds ADR-0031: what this response serves, and why it was asked for.
+        # The keys of the rows **in the page** — not of every row the filter
+        # admitted — and only where the filter matched on keys; ds resolves
+        # them to subjects, this plane never learns whose they are.
+        served_keys=_served_keys(rows[body.offset : body.offset + body.limit], verdict.row_filter),
+        purpose=purposes,
+        outcome="served",
     )
     return _page(rows, body)
+
+
+def _served_keys(window: list[dict[str, Any]], row_filter: DataplaneRowFilter | None) -> list[str] | None:
+    """The typed keys of the rows in *window*, for a key-matched filter; else None.
+
+    ``None`` is "this plane cannot say" — a filter on principals has no typed
+    key per row — and the read is recorded as before. Sorted and de-duplicated,
+    so the list says nothing about row order.
+    """
+    if row_filter is None or row_filter.handler != SUBJECT_KEY_MATCH:
+        return None
+    column = row_filter.args.get("column")
+    key_type = row_filter.args.get("key_type")
+    if not column or not key_type:
+        return None
+    return sorted({f"{key_type}:{row[column]}" for row in window if row.get(column) not in (None, "")})
+
+
+#: The shape ds accepts for a refusal's code (`QueryAuditRequest.reason`).
+_REASON = re.compile(r"^[a-z][a-z0-9_.:-]{0,63}$")
+
+
+async def _audit_refusal(
+    dataset_id: str,
+    reason: str | None,
+    *,
+    consumer_id: str | None,
+    agreement_id: str | None,
+    transfer_id: str | None,
+    purpose: list[str],
+) -> None:
+    """Record a refused read — best-effort (ds ADR-0031).
+
+    Unlike `_audit_query`, a failure here changes nothing: the read is refused
+    either way and nothing was disclosed, so there is no disclosure to make
+    conditional on its record. A refusal carries no rows, subjects or keys.
+    """
+    payload: dict[str, Any] = {
+        "dataset_id": dataset_id,
+        "consumer_id": consumer_id,
+        "agreement_id": agreement_id,
+        "transfer_id": transfer_id,
+        "row_count": 0,
+        "outcome": "refused",
+        "reason": reason if reason and _REASON.match(reason) else "unspecified",
+    }
+    if purpose:
+        payload["purpose"] = purpose
+    url = f"{settings.connector_internal_url.rstrip('/')}/internal/audit/query"
+    try:
+        async with httpx.AsyncClient(timeout=5.0) as client:
+            response = await client.post(url, json=payload, headers=await _internal_headers())
+        response.raise_for_status()
+    except (httpx.HTTPError, HTTPException) as exc:
+        log.warning("Refused read could not be recorded: %s", type(exc).__name__)
 
 
 def _apply_row_filter(rows: list[dict[str, Any]], row_filter: DataplaneRowFilter) -> list[dict[str, Any]]:
@@ -1070,6 +1147,9 @@ async def _audit_query(
     row_count: int,
     authorized_subject_ids: list[str] | None,
     decision_ref: str | None = None,
+    served_keys: list[str] | None = None,
+    purpose: list[str] | None = None,
+    outcome: str | None = None,
 ) -> None:
     """Record the disclosure, before it becomes one.
 
@@ -1102,6 +1182,15 @@ async def _audit_query(
     }
     if decision_ref is not None:
         payload["decision_ref"] = decision_ref
+    # ds ADR-0031, each only when known. A connector that predates them
+    # ignores them (its request model does not forbid extras); one that knows
+    # them needs the purpose to attribute the served keys, so they go together.
+    if purpose:
+        payload["purpose"] = purpose
+        if served_keys is not None:
+            payload["served_keys"] = served_keys
+    if outcome is not None:
+        payload["outcome"] = outcome
     try:
         async with httpx.AsyncClient(timeout=5.0) as client:
             response = await client.post(url, json=payload, headers=await _internal_headers())

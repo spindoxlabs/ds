@@ -155,3 +155,16 @@ class AccessLogORM(Base):
     response_status: Mapped[int | None] = mapped_column(Integer)
     duration_ms: Mapped[int | None] = mapped_column(Integer)
     provider_id: Mapped[str | None] = mapped_column(Text)
+    # ADR-0031, migration `0005`. All nullable: a row projected from a
+    # `QueryExecuted` that stated none of them keeps them NULL.
+    #: The `domain_events.event_id` of the `QueryExecuted` this row projects —
+    #: how the subject view finds the read a served subject was in.
+    event_id: Mapped[str | None] = mapped_column(Text, index=True)
+    #: `served` | `refused`; NULL when the data plane did not say.
+    outcome: Mapped[str | None] = mapped_column(Text)
+    #: The refusal's code.
+    reason: Mapped[str | None] = mapped_column(Text)
+    #: The purpose the consumer stated.
+    purpose: Mapped[list | None] = mapped_column(JsonType)
+    #: The subjects whose rows were in the response (`QueryExecuted.served_subject_ids`).
+    served_subject_ids: Mapped[list | None] = mapped_column(JsonType)

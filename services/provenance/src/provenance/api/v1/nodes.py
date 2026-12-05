@@ -19,6 +19,7 @@ from ...config import Settings
 from ...dependencies import (
     get_db,
     get_settings_dep,
+    get_visibility,
     require_read_scope,
     require_write_scope,
 )
@@ -26,6 +27,7 @@ from ...schemas.context import JSONLDResponse
 from ...schemas.prov import ActivityCreate, AgentCreate, EntityCreate
 from ...services import prov_service
 from ...services.jsonld_service import node_to_jsonld
+from ...services.visibility import Visibility, project_graph
 
 router = APIRouter()
 
@@ -40,6 +42,33 @@ Offset = Query(default=0, ge=0)
 
 def _context_url(settings: Settings) -> str:
     return settings.context_url
+
+
+async def _read_list(db, settings, visibility, node_type: str, limit: int, offset: int):
+    """A page of nodes as an operator may see them (`L-19`, `project_graph`).
+
+    A withheld subject's Agent node is left out, so a page can hold fewer than
+    `limit` nodes; the next `offset` is still `offset + limit`.
+    """
+    nodes = await prov_service.list_nodes(
+        db, node_type=node_type, limit=limit, offset=offset
+    )
+    objs = await project_graph([node_to_jsonld(n) for n in nodes], visibility, db)
+    return JSONLDResponse(objs, _context_url(settings))
+
+
+async def _read_one(db, settings, visibility, iri: str, node_type: str):
+    """One node, or `404` — also for a subject this operator may not see named,
+    so the answer does not say whether that person is in the graph."""
+    node = await prov_service.get_node_by_iri(db, iri)
+    objs = (
+        await project_graph([node_to_jsonld(node)], visibility, db)
+        if node is not None and node.node_type == node_type
+        else []
+    )
+    if not objs:
+        raise HTTPException(404, f"{node_type} not found")
+    return JSONLDResponse(objs, _context_url(settings))
 
 
 #: Advertised on every create route: re-posting is the commonest non-error outcome.
@@ -85,11 +114,9 @@ async def list_entities(
     offset: int = Offset,
     db: AsyncSession = Depends(get_db),
     settings: Settings = Depends(get_settings_dep),
+    visibility: Visibility = Depends(get_visibility),
 ):
-    nodes = await prov_service.list_nodes(
-        db, node_type="Entity", limit=limit, offset=offset
-    )
-    return JSONLDResponse([node_to_jsonld(n) for n in nodes], _context_url(settings))
+    return await _read_list(db, settings, visibility, "Entity", limit, offset)
 
 
 @router.get("/entities/{iri:path}", dependencies=[Depends(require_read_scope)])
@@ -97,11 +124,9 @@ async def get_entity(
     iri: str,
     db: AsyncSession = Depends(get_db),
     settings: Settings = Depends(get_settings_dep),
+    visibility: Visibility = Depends(get_visibility),
 ):
-    node = await prov_service.get_node_by_iri(db, iri)
-    if not node or node.node_type != "Entity":
-        raise HTTPException(404, "Entity not found")
-    return JSONLDResponse([node_to_jsonld(node)], _context_url(settings))
+    return await _read_one(db, settings, visibility, iri, "Entity")
 
 
 # ── Activities ────────────────────────────────────────────────────────────────
@@ -127,11 +152,9 @@ async def list_activities(
     offset: int = Offset,
     db: AsyncSession = Depends(get_db),
     settings: Settings = Depends(get_settings_dep),
+    visibility: Visibility = Depends(get_visibility),
 ):
-    nodes = await prov_service.list_nodes(
-        db, node_type="Activity", limit=limit, offset=offset
-    )
-    return JSONLDResponse([node_to_jsonld(n) for n in nodes], _context_url(settings))
+    return await _read_list(db, settings, visibility, "Activity", limit, offset)
 
 
 @router.get("/activities/{iri:path}", dependencies=[Depends(require_read_scope)])
@@ -139,11 +162,9 @@ async def get_activity(
     iri: str,
     db: AsyncSession = Depends(get_db),
     settings: Settings = Depends(get_settings_dep),
+    visibility: Visibility = Depends(get_visibility),
 ):
-    node = await prov_service.get_node_by_iri(db, iri)
-    if not node or node.node_type != "Activity":
-        raise HTTPException(404, "Activity not found")
-    return JSONLDResponse([node_to_jsonld(node)], _context_url(settings))
+    return await _read_one(db, settings, visibility, iri, "Activity")
 
 
 # ── Agents ────────────────────────────────────────────────────────────────────
@@ -169,11 +190,9 @@ async def list_agents(
     offset: int = Offset,
     db: AsyncSession = Depends(get_db),
     settings: Settings = Depends(get_settings_dep),
+    visibility: Visibility = Depends(get_visibility),
 ):
-    nodes = await prov_service.list_nodes(
-        db, node_type="Agent", limit=limit, offset=offset
-    )
-    return JSONLDResponse([node_to_jsonld(n) for n in nodes], _context_url(settings))
+    return await _read_list(db, settings, visibility, "Agent", limit, offset)
 
 
 # Declared after the literal `/agents`, which is the only ordering that keeps the
@@ -183,8 +202,6 @@ async def get_agent(
     iri: str,
     db: AsyncSession = Depends(get_db),
     settings: Settings = Depends(get_settings_dep),
+    visibility: Visibility = Depends(get_visibility),
 ):
-    node = await prov_service.get_node_by_iri(db, iri)
-    if not node or node.node_type != "Agent":
-        raise HTTPException(404, "Agent not found")
-    return JSONLDResponse([node_to_jsonld(node)], _context_url(settings))
+    return await _read_one(db, settings, visibility, iri, "Agent")

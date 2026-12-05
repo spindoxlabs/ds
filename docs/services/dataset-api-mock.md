@@ -103,7 +103,14 @@ asset id is sent to `authorize` — so it decides which agreement and which cons
    `dataset-api` applies its own organization layer to `organizations` instead
    ([Data exchange](../rulebook/data-exchange.md) `X-18`); nothing here models that.
 6. **Audit** the query back to the connector, which forwards it as a `QueryExecuted`
-   provenance event. **Any failure here refuses the query** — see below.
+   provenance event. **Any failure here refuses the query** — see below. The call states
+   `outcome: served`, the stated `purpose`, and — for a `subject_key_match` filter — the
+   typed keys of the rows **in the returned page** as `served_keys`, which the connector
+   resolves to the subjects served ([ADR-0031](../decisions/ADR-0031-the-control-plane-attributes-a-read.md)).
+   A filter on principals sends no keys. A **refusal** (an envelope deny, a dataset deny, a
+   filter it cannot enforce) is reported too, as `outcome: refused` with ds's reason code
+   relayed (`row_filter_unenforceable` for its own), best-effort: the `403` stands whether
+   or not that report lands.
 7. **Page and return.**
 
 Both the JWKS fetch and the authorize call carry a Keycloak service token as

@@ -6,9 +6,10 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ...config import Settings
-from ...dependencies import get_db, get_settings_dep
+from ...dependencies import get_db, get_settings_dep, get_visibility
 from ...services.lineage_service import get_lineage
 from ...services.jsonld_service import lineage_to_jsonld
+from ...services.visibility import Visibility, project_graph
 
 router = APIRouter()
 
@@ -23,6 +24,7 @@ async def get_lineage_route(
     ),
     db: AsyncSession = Depends(get_db),
     settings: Settings = Depends(get_settings_dep),
+    visibility: Visibility = Depends(get_visibility),
 ):
     rtype_list = (
         [r.strip() for r in relation_types.split(",")] if relation_types else None
@@ -38,13 +40,19 @@ async def get_lineage_route(
 
     if not graph_data.nodes:
         raise HTTPException(404, f"No node found with IRI: {iri}")
+    # The same operator view of subjects as `/prov/events` (`L-19`). A withheld
+    # subject's Agent node and its edges are left out; asked for as the root,
+    # it answers as an IRI that is not there.
+    objs = await project_graph(lineage_to_jsonld(graph_data), visibility, db)
+    if not any(o.get("@id") == iri for o in objs):
+        raise HTTPException(404, f"No node found with IRI: {iri}")
 
     response_body = {
         "@context": settings.context_url,
         "root": iri,
         "direction": direction,
         "depth": max(graph_data.depth_map.values(), default=0),
-        "@graph": lineage_to_jsonld(graph_data),
+        "@graph": objs,
     }
     from fastapi.responses import JSONResponse
 

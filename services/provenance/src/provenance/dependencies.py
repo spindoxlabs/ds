@@ -3,12 +3,15 @@ from __future__ import annotations
 import logging
 from collections.abc import AsyncGenerator
 
+from ds_auth import Principal
 from ds_auth.audience import transition_bound
 from ds_auth.fastapi import require_permission
+from fastapi import Depends, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from .config import Settings, get_settings
 from .db.engine import get_session_factory
+from .services.visibility import Visibility, visibility_for
 
 log = logging.getLogger(__name__)
 
@@ -57,3 +60,20 @@ require_read_scope = require_permission("provenance.read")
 require_write_scope = require_permission(
     "provenance.write", perimeter=transition_bound("a provenance write")
 )
+
+
+async def get_visibility(
+    request: Request,
+    principal: Principal = Depends(require_read_scope),
+) -> Visibility:
+    """Whom this operator request may see named in a read record (`L-19`).
+
+    Depends on the route's own read guard — the same callable, so FastAPI runs
+    it once — and reuses its principal: a person's organisations and token, asked
+    of the membership registry. Anything else sees counts.
+    """
+    return visibility_for(
+        principal,
+        request.headers.get("authorization"),
+        getattr(request.app.state, "membership_lookup", None),
+    )

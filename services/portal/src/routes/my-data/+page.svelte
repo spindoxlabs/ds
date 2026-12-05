@@ -31,7 +31,11 @@
     return 'bg-blue-50 text-blue-700';
   }
 
-  function eventSentence(e: { event_type: string; detail: Record<string, unknown> }): string {
+  function eventSentence(e: {
+    event_type: string;
+    consumer_did?: string;
+    detail: Record<string, unknown>;
+  }): string {
     const d = e.detail;
     const purposes = Array.isArray(d.purpose) ? (d.purpose as string[]).join(', ') : '';
     switch (e.event_type) {
@@ -48,6 +52,11 @@
           + (purposes ? ` for ${purposes}.` : '.');
       case 'DataIngested':
         return 'New data about you was received into the dataspace.';
+      // A dataspace read that returned your rows (ADR-0031): who read them, and
+      // the purpose they stated. Only reads that served you are listed here.
+      case 'QueryExecuted':
+        return `Your data was read by ${e.consumer_did ?? 'a consumer'}`
+          + (purposes ? ` for ${purposes}.` : '.');
       default:
         return eventLabel(e.event_type) + '.';
     }

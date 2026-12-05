@@ -9,11 +9,20 @@ why it went unnoticed.
 from __future__ import annotations
 
 import pytest
-from tests import make_headers
+from tests import FakeMembershipLookup, make_headers, make_operator_headers
 
 SUBJECT = "did:web:rec.dataspaces.localhost:users:alice"
 OTHER_SUBJECT = "did:web:rec.dataspaces.localhost:users:bob"
 DATASET = "datasets.silver.meters_15m"
+#: The subjects' own community's operator: the one who sees them named (`L-19`).
+OPERATOR = make_operator_headers("community-org")
+
+
+@pytest.fixture(autouse=True)
+def _community(client):
+    client._transport.app.state.membership_lookup = FakeMembershipLookup(
+        {"community-org": {SUBJECT, OTHER_SUBJECT}}
+    )
 
 
 def _consent_granted(
@@ -43,7 +52,8 @@ async def _post(client, event: dict) -> None:
 
 
 async def _graph(client, path: str = "/prov/events", **params) -> list[dict]:
-    r = await client.get(path, params=params)
+    headers = OPERATOR if path == "/prov/events" else None
+    r = await client.get(path, params=params, headers=headers)
     assert r.status_code == 200, r.text
     return r.json()["@graph"]
 

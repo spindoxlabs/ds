@@ -6,14 +6,15 @@ from datetime import datetime
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, Header, Query, Request, Response
-from sqlalchemy import func, select
+from sqlalchemy import ColumnElement, and_, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ...config import Settings
-from ...db.models import DomainEventORM
+from ...db.models import AccessLogORM, DomainEventORM
 from ...dependencies import (
     get_db,
     get_settings_dep,
+    get_visibility,
     require_read_scope,
     require_write_scope,
 )
@@ -22,6 +23,8 @@ from ...schemas.events import DomainEvent, EventIngestResponse
 from ...services.chain import pseudonym
 from ...services.event_service import ingest_event
 from ...services.subject import verified_subject_id
+from ...services.visibility import Visibility
+from .audit import _mentions_served
 
 router = APIRouter()
 
@@ -58,7 +61,12 @@ def _ld_key(field: str) -> str:
     return "ds:" + head + "".join(part.title() for part in rest)
 
 
-def _project(event: DomainEventORM) -> dict[str, Any]:
+def _project(
+    event: DomainEventORM,
+    payload_override: dict[str, Any] | None = None,
+    *,
+    hide_subject: bool = False,
+) -> dict[str, Any]:
     """Render a stored event as expanded JSON-LD.
 
     Projects the event's **own** payload rather than a fixed column list. The
@@ -71,7 +79,9 @@ def _project(event: DomainEventORM) -> dict[str, Any]:
     pseudonymous DIDs and hashes only). Keep it that way — this publishes whatever
     an event declares.
     """
-    payload = dict(event.payload or {})
+    payload = dict(
+        payload_override if payload_override is not None else event.payload or {}
+    )
     payload.pop("event_type", None)
     payload.pop("event_id", None)
     payload.pop("occurred_at", None)
@@ -93,7 +103,7 @@ def _project(event: DomainEventORM) -> dict[str, Any]:
         (event.data_product_id, "ds:dataProductId"),
         (event.provider_did, "ds:providerDid"),
         (event.consumer_did, "ds:consumerDid"),
-        (event.subject_id, "ds:subjectId"),
+        (None if hide_subject else event.subject_id, "ds:subjectId"),
     ):
         if column is not None:
             projected[key] = column
@@ -107,6 +117,61 @@ def _project(event: DomainEventORM) -> dict[str, Any]:
     return projected
 
 
+#: The person-id lists a `QueryExecuted` carries (`chain.PERSON_LIST_FIELDS`).
+_READ_SUBJECT_LISTS = (
+    ("authorized_subject_ids", "authorized_subject_count"),
+    ("served_subject_ids", "served_subject_count"),
+)
+
+
+def _hides_subject(event: DomainEventORM, visibility: Visibility) -> bool:
+    """Whether this event's one subject is withheld from this operator (`L-19`)."""
+    return event.subject_id is not None and not visibility.shows(event.subject_id)
+
+
+def _operator_payload(event: DomainEventORM, visibility: Visibility) -> dict | None:
+    """An event as an operator may see it (`L-19`): own members named, all counted.
+
+    The single `subject_id` of any event type is named only when the operator's
+    organisation lists that subject, and is otherwise withheld with
+    `subject_withheld: true` in its place — so the reader knows there was one.
+    ``None`` when nothing changes, which projects as stored.
+    """
+    hide = _hides_subject(event, visibility)
+    if event.event_type != "QueryExecuted" and not hide:
+        return None
+    payload = dict(event.payload or {})
+    if hide:
+        payload.pop("subject_id", None)
+        payload["subject_withheld"] = True
+    if event.event_type != "QueryExecuted":
+        return payload
+    for field, count in _READ_SUBJECT_LISTS:
+        shown, total = visibility.project(payload.get(field))
+        if total is None:
+            continue
+        payload[field] = shown
+        payload[count] = total
+    return payload
+
+
+def _subject_payload(event: DomainEventORM, me: tuple[str, ...]) -> dict | None:
+    """A dataspace read as the subject whose rows it served sees it.
+
+    Themselves, and nobody else: not the admitted list, not the other served
+    subjects, not the row count (on a read that served few, it describes the
+    others) and not the unattributed count.
+    """
+    if event.event_type != "QueryExecuted" or event.subject_id in me:
+        return None
+    payload = dict(event.payload or {})
+    served = payload.get("served_subject_ids") or []
+    payload["served_subject_ids"] = [s for s in served if s in me]
+    for hidden in ("authorized_subject_ids", "row_count", "unattributed_key_count"):
+        payload.pop(hidden, None)
+    return payload
+
+
 def _filtered(
     stmt,
     *,
@@ -118,11 +183,24 @@ def _filtered(
     agreement_id: str | None,
     occurred_after: datetime | None,
     occurred_before: datetime | None,
+    served_reads=None,
 ):
     if event_type:
         stmt = stmt.where(DomainEventORM.event_type.in_(event_type))
     if isinstance(subject_id, tuple):
-        stmt = stmt.where(DomainEventORM.subject_id.in_(subject_id))
+        mine: ColumnElement[bool] = DomainEventORM.subject_id.in_(subject_id)
+        if served_reads is not None:
+            # …and the dataspace reads that served their rows (ADR-0031),
+            # found through the access log's exact list. Only exact reads:
+            # being admitted to one is not having been served in it.
+            mine = or_(
+                mine,
+                and_(
+                    DomainEventORM.event_type == "QueryExecuted",
+                    DomainEventORM.event_id.in_(served_reads),
+                ),
+            )
+        stmt = stmt.where(mine)
     elif subject_id:
         stmt = stmt.where(DomainEventORM.subject_id == subject_id)
     if dataset_id:
@@ -146,6 +224,8 @@ async def _page(
     *,
     limit: int,
     offset: int,
+    visibility: Visibility | None = None,
+    me: tuple[str, ...] | None = None,
     **filters,
 ) -> JSONLDResponse:
     total = await db.scalar(_filtered(select(func.count(DomainEventORM.id)), **filters))
@@ -153,10 +233,34 @@ async def _page(
     stmt = stmt.order_by(DomainEventORM.occurred_at.desc()).limit(limit).offset(offset)
     events = (await db.execute(stmt)).scalars().all()
 
+    if visibility is not None:
+        await visibility.resolve(
+            [e.subject_id for e in events if e.subject_id is not None]
+            + [
+                did
+                for e in events
+                if e.event_type == "QueryExecuted"
+                for field, _ in _READ_SUBJECT_LISTS
+                for did in ((e.payload or {}).get(field) or [])
+            ]
+        )
+        projected = [
+            _project(
+                e,
+                _operator_payload(e, visibility),
+                hide_subject=_hides_subject(e, visibility),
+            )
+            for e in events
+        ]
+    elif me is not None:
+        projected = [_project(e, _subject_payload(e, me)) for e in events]
+    else:
+        projected = [_project(e) for e in events]
+
     # `hydra:totalItems` matches what the federated catalogue already publishes,
     # so a client pages both the same way.
     return JSONLDResponse(
-        [_project(e) for e in events],
+        projected,
         settings.context_url,
         meta={
             "hydra:totalItems": total or 0,
@@ -180,18 +284,36 @@ async def list_events(
     offset: int = Query(default=0, ge=0),
     db: AsyncSession = Depends(get_db),
     settings: Settings = Depends(get_settings_dep),
+    visibility: Visibility = Depends(get_visibility),
 ):
     """The operator view: every event this participant recorded.
 
     Each participant runs its own provenance store, so this is already scoped to
     one participant by deployment — there is no cross-participant read to guard
     against here. Authorization is the router-level read scope.
+
+    A subject is named only to an operator whose organisation lists them
+    (`L-19`), and `subject_id=` answers only for such a subject: for anyone else
+    it would be the pairing the projection withholds, asked the other way round.
     """
+    if subject_id is not None:
+        await visibility.resolve([subject_id])
+        if not visibility.shows(subject_id):
+            return JSONLDResponse(
+                [],
+                settings.context_url,
+                meta={
+                    "hydra:totalItems": 0,
+                    "hydra:limit": limit,
+                    "hydra:offset": offset,
+                },
+            )
     return await _page(
         db,
         settings,
         limit=limit,
         offset=offset,
+        visibility=visibility,
         event_type=event_type,
         subject_id=subject_id,
         dataset_id=dataset_id,
@@ -200,6 +322,15 @@ async def list_events(
         agreement_id=agreement_id,
         occurred_after=occurred_after,
         occurred_before=occurred_before,
+    )
+
+
+def _reads_that_served(db: AsyncSession, me: tuple[str, ...]):
+    """The `event_id`s of the reads whose response held this subject's rows."""
+    return (
+        select(AccessLogORM.event_id)
+        .where(AccessLogORM.event_id.is_not(None))
+        .where(or_(*(_mentions_served(db, value) for value in me)))
     )
 
 
@@ -230,13 +361,16 @@ async def list_my_events(
     subject = await verified_subject_id(request, x_user_vc, x_subject_id, settings)
     # Records past retention name the subject by pseudonym (`L-18`); the subject
     # still reads them, because the right of access outlives the clear-text id.
+    me = (subject, pseudonym(subject, settings.subject_pseudonym_key))
     return await _page(
         db,
         settings,
         limit=limit,
         offset=offset,
+        me=me,
+        served_reads=_reads_that_served(db, me),
         event_type=event_type,
-        subject_id=(subject, pseudonym(subject, settings.subject_pseudonym_key)),
+        subject_id=me,
         dataset_id=dataset_id,
         consumer_did=None,
         provider_did=None,

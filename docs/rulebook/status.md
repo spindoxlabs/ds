@@ -2,7 +2,7 @@
 
 **Generated. Do not edit.** `task rulebook:status` rewrites this file from `docs/blueprints/`, `docs/rulebook/`, the coverage manifest and the test sources. It is committed so that drift shows up in a diff.
 
-Generated 2026-10-19 from `f33bc67`.
+Generated 2026-12-04 from `1cc08c5-dirty`.
 
 This page measures **linkage**, not correctness. A rule is *evidenced* when a test node names it — not when that node passes. Whether the suite is green is the runner's answer; see `docs/development/testing.md`. What this page can say, and no hand-written status can, is whether a claim has a runnable referent at all.
 
@@ -16,11 +16,11 @@ This page measures **linkage**, not correctness. A rule is *evidenced* when a te
 | …answered by a **named rule** | 39 |
 | …answered **at page level only** | 120 |
 | …**unassessed** | 531 |
-| Rulebook rules | 176 |
-| …claiming enforcement (`Enforced` / `Partly enforced`) | 144 |
-| …of those, **evidenced by a test that names them** | 144 |
+| Rulebook rules | 177 |
+| …claiming enforcement (`Enforced` / `Partly enforced`) | 145 |
+| …of those, **evidenced by a test that names them** | 145 |
 | …of those, **unevidenced** | 0 |
-| Test nodes declaring a rule | 1265 |
+| Test nodes declaring a rule | 1335 |
 | Structural problems | 0 |
 
 **100% of the rules that claim enforcement can name a test.** That number is the one to move.
@@ -184,7 +184,7 @@ None. Every rule claiming enforcement names at least one test node.
 | `D-17` | Enforced | ✅ evidenced | e2e×1, unit×1 | `consent-withdrawal`, `services/connector/tests/test_stacked_withdrawals.py::test_refused_from_the_first_withdrawal_and_after_the_second` |
 | `D-18` | Enforced | ✅ evidenced | e2e×2, unit×12 | `collector-holder`, `consent-request`, `services/connector/tests/test_consent_ask_projection.py::test_consent_gated_dataset_asks_when_capacity_is_unprovable` +11 more |
 | `D-19` | Enforced | ✅ evidenced | e2e×2, unit×7 | `collector-holder`, `consent-request`, `services/connector/tests/test_authorizations.py::test_authorizations_empty` +6 more |
-| `D-20` | Enforced | ✅ evidenced | e2e×4, integration×1, unit×59 | `authz-perimeter`, `collector-holder`, `holder-keys` +61 more |
+| `D-20` | Enforced | ✅ evidenced | e2e×4, integration×1, unit×72 | `authz-perimeter`, `collector-holder`, `holder-keys` +74 more |
 | `D-21` | Enforced | ✅ evidenced | e2e×2, integration×1, unit×20 | `collector-holder`, `uc1`, `services/identity-registry/tests/integration/test_consent_collectors.py::test_the_cli_the_admin_api_and_the_check_agree` +20 more |
 | `D-22` | Enforced | ✅ evidenced | unit×3 | `services/identity-registry/tests/test_did.py::test_user_did_document_no_auth`, `services/identity-registry/tests/test_did.py::test_the_did_path_route_does_not_shadow_dids`, `services/identity-registry/tests/test_did.py::test_path_form_resolves_a_user_did` |
 | `D-22a` | Enforced | ✅ evidenced | unit×2 | `services/identity-registry/tests/test_custody.py::test_the_credential_records_who_attested_the_person`, `services/identity-registry/tests/test_did.py::test_path_form_resolves_a_user_did` |
@@ -225,22 +225,23 @@ None. Every rule claiming enforcement names at least one test node.
 | `L-1` | Enforced | ✅ evidenced | e2e×1, unit×6 | `provider-withdrawal`, `services/connector/tests/test_prov_bridge_emitters.py::test_the_scan_finds_the_emitters`, `services/connector/tests/test_prov_bridge_emitters.py::test_every_emitter_has_a_call_site` +4 more |
 | `L-1a` | Enforced | ✅ evidenced | unit×1 | `services/connector/tests/test_prov_bridge_emitters.py::test_the_unemitted_types_are_exactly_the_declared_ones` |
 | `L-2` | Enforced | ✅ evidenced | e2e×1, unit×22 | `onboarding-seam`, `services/connector/tests/test_consent_provisioning.py::test_declining_one_offer_does_not_erase_a_grant_on_another`, `services/connector/tests/test_key_assertion.py::test_the_grant_event_carries_the_assertion_and_both_digests` +20 more |
-| `L-3` | Enforced | ✅ evidenced | unit×11 | `services/connector/tests/test_acting_principal.py::test_the_act_names_a_human_pseudonymously`, `services/connector/tests/test_acting_principal.py::test_no_personal_data_reaches_the_record`, `services/connector/tests/test_consent_collectors.py::test_provenance_names_the_collector_and_never_the_keys` +8 more |
-| `L-4` | Enforced | ✅ evidenced | e2e×1, unit×9 | `onboarding-seam`, `services/connector/tests/test_provenance_events.py::test_disclosure_by_offer_keys_each_event_distinctly`, `services/provenance/tests/test_event_idempotency.py::test_an_event_without_an_id_is_stored_once` +7 more |
+| `L-3` | Enforced | ✅ evidenced | unit×13 | `services/connector/tests/test_acting_principal.py::test_the_act_names_a_human_pseudonymously`, `services/connector/tests/test_acting_principal.py::test_no_personal_data_reaches_the_record`, `services/connector/tests/test_consent_collectors.py::test_provenance_names_the_collector_and_never_the_keys` +10 more |
+| `L-4` | Enforced | ✅ evidenced | e2e×1, unit×12 | `onboarding-seam`, `services/connector/tests/test_provenance_events.py::test_disclosure_by_offer_keys_each_event_distinctly`, `services/connector/tests/test_read_attribution.py::test_a_request_without_the_new_fields_emits_todays_event` +10 more |
 | `L-5` | Enforced | ✅ evidenced | e2e×2, unit×13 | `lineage`, `organisation-token`, `services/provenance/tests/test_event_agents.py::test_access_revoked_names_the_subject_as_an_agent` +12 more |
 | `L-6` | Declared | · consistent | — | — |
 | `L-7` | Enforced | ✅ evidenced | unit×4 | `services/provenance/tests/test_relation_vocabulary.py::test_every_written_relation_is_accepted_by_the_relations_route`, `services/provenance/tests/test_relation_vocabulary.py::test_every_written_relation_is_defined_in_the_context`, `services/provenance/tests/test_relation_vocabulary.py::test_every_accepted_relation_is_defined_in_the_context` +1 more |
 | `L-8` | Enforced | ✅ evidenced | unit×5 | `services/provenance/tests/test_jsonld_service.py::test_endpoints_are_keyed_by_the_nodes_own_type`, `services/provenance/tests/test_jsonld_service.py::test_an_agent_endpoint_is_an_agent_not_an_activity`, `services/provenance/tests/test_jsonld_service.py::test_a_same_type_edge_keeps_both_ends_and_stays_directional` +2 more |
 | `L-9` | Declared | · consistent | — | — |
 | `L-10` | Enforced | ✅ evidenced | e2e×1, unit×4 | `authz-perimeter`, `services/provenance/tests/test_auth.py::test_write_without_token_returns_401`, `services/provenance/tests/test_auth.py::test_read_without_token_returns_401` +2 more |
-| `L-11` | Enforced | ✅ evidenced | unit×7 | `services/provenance/tests/test_chain.py::test_the_subject_still_reads_their_pseudonymised_history`, `services/provenance/tests/test_events_query.py::test_my_events_needs_a_credential`, `services/provenance/tests/test_events_query.py::test_my_events_rejects_a_read_scope_alone` +4 more |
-| `L-12` | Enforced | ✅ evidenced | e2e×1, unit×10 | `lineage`, `services/provenance/tests/test_audit_log.py::test_a_query_event_writes_a_compliance_row`, `services/provenance/tests/test_audit_log.py::test_the_summary_counts_real_queries` +8 more |
+| `L-11` | Enforced | ✅ evidenced | unit×9 | `services/provenance/tests/test_chain.py::test_the_subject_still_reads_their_pseudonymised_history`, `services/provenance/tests/test_events_query.py::test_my_events_needs_a_credential`, `services/provenance/tests/test_events_query.py::test_my_events_rejects_a_read_scope_alone` +6 more |
+| `L-12` | Enforced | ✅ evidenced | e2e×2, integration×1, unit×14 | `collector-holder`, `lineage`, `services/provenance/tests/integration/test_read_outcome_migration.py::test_0005_up_and_down_keeps_existing_rows` +14 more |
 | `L-13` | Enforced | ✅ evidenced | unit×12 | `services/connector/tests/test_provenance_events.py::test_ingestion_requires_scope`, `services/connector/tests/test_provenance_events.py::test_disclosure_requires_its_own_scope`, `services/provenance/tests/test_auth.py::test_write_without_token_returns_401` +9 more |
 | `L-14` | Declared | · consistent | — | — |
 | `L-15` | Enforced | ✅ evidenced | e2e×1, unit×6 | `provider-withdrawal`, `services/connector/tests/test_prov_bridge_emitters.py::test_the_scan_finds_the_emitters`, `services/connector/tests/test_prov_bridge_emitters.py::test_every_emitter_has_a_call_site` +4 more |
 | `L-16` | Declared | · consistent | — | — |
 | `L-17` | Enforced | ✅ evidenced | integration×1, unit×10 | `services/provenance/tests/integration/test_chain_backfill.py::test_existing_rows_are_chained_by_the_migration`, `services/provenance/tests/test_chain.py::test_each_event_is_chained_onto_the_last`, `services/provenance/tests/test_chain.py::test_a_changed_record_is_found` +8 more |
-| `L-18` | Enforced | ✅ evidenced | unit×12 | `services/provenance/tests/test_chain.py::test_the_chain_hashes_the_pseudonym_not_the_id`, `services/provenance/tests/test_chain.py::test_the_pseudonym_is_keyed`, `services/provenance/tests/test_chain.py::test_retention_pseudonymises_old_records_only` +9 more |
+| `L-18` | Enforced | ✅ evidenced | unit×15 | `services/provenance/tests/test_chain.py::test_the_chain_hashes_the_pseudonym_not_the_id`, `services/provenance/tests/test_chain.py::test_the_pseudonym_is_keyed`, `services/provenance/tests/test_chain.py::test_retention_pseudonymises_old_records_only` +12 more |
+| `L-19` | Enforced | ✅ evidenced | e2e×1, integration×2, unit×38 | `collector-holder`, `services/provenance/tests/integration/test_read_outcome_migration.py::test_0005_up_and_down_keeps_existing_rows`, `services/provenance/tests/integration/test_read_outcome_migration.py::test_a_served_read_is_projected_and_found_by_its_subject` +38 more |
 
 ## Blueprint coverage
 

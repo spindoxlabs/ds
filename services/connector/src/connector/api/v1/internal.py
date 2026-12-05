@@ -7,6 +7,7 @@ import logging
 from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
+from typing import Literal
 
 import httpx
 from celine.governance import DENY_ALL, LAYER_HANDLERS, row_filter_binds
@@ -18,8 +19,9 @@ from ds.governance import (
     DataplaneRowFilter,
     subject_column,
 )
+from ds.governance.dataplane import split_key
 from fastapi import APIRouter, Depends, HTTPException, Request
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator, model_validator
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -93,6 +95,75 @@ class QueryAuditRequest(BaseModel):
     #: echoed by the PEP (ADR-0027). Opaque to the PEP; a SHA-256 hex digest
     #: here, refused (422) when it is not one — a malformed link is no link.
     decision_ref: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}$")
+
+    # ── What the read served, and why it was refused (ADR-0031) ──────────────
+    #
+    # Every field below is optional, and a data plane that sends none of them is
+    # recorded exactly as before: same event, same derived id. They travel only
+    # on this route, between a participant's own data plane and its own
+    # connector — no DSP or EDC message changes.
+
+    #: The typed keys (``<type>:<value>``) of the rows **in this response**.
+    #: Personal data: resolved here to the subjects they belong to, and then
+    #: dropped — never recorded, never logged, never counted per value.
+    served_keys: list[str] | None = Field(default=None, max_length=10_000)
+    #: The purpose the consumer stated (``Edc-Purpose``), as the data plane
+    #: passed it to ``/internal/dataplane/authorize``. Required with
+    #: ``served_keys``: the attribution re-asks the consent question with it.
+    purpose: list[str] | None = Field(default=None, max_length=32)
+    #: ``None`` is "not stated", which is what every data plane sent until now.
+    outcome: Literal["served", "refused"] | None = None
+    #: Why it was refused: ds's deny reason relayed, or the data plane's own.
+    #: A code, never prose — only with ``outcome="refused"``.
+    reason: str | None = Field(default=None, pattern=r"^[a-z][a-z0-9_.:-]{0,63}$")
+
+    @field_validator("served_keys")
+    @classmethod
+    def _typed_keys(cls, keys: list[str] | None) -> list[str] | None:
+        if keys is None:
+            return None
+        for key in keys:
+            try:
+                split_key(key)
+            except ValueError:
+                # Never the value: the caller sent it and knows it, and the
+                # message may be logged by whatever relays the 422.
+                raise ValueError(
+                    "served_keys holds an entry that is not a typed key "
+                    "('<type>:<value>')"
+                ) from None
+        return keys
+
+    @field_validator("purpose")
+    @classmethod
+    def _purpose_codes(cls, purposes: list[str] | None) -> list[str] | None:
+        if purposes is None:
+            return None
+        if any(not p or len(p) > 256 or p != p.strip() for p in purposes):
+            raise ValueError("purpose entries are non-empty codes or IRIs")
+        return purposes
+
+    @model_validator(mode="after")
+    def _consistent(self) -> QueryAuditRequest:
+        if self.reason is not None and self.outcome != "refused":
+            raise ValueError("reason is only recorded with outcome='refused'")
+        if self.outcome == "refused":
+            # A refusal returned nothing, so it names nothing it could have
+            # returned: no rows, no subjects, no keys.
+            if (
+                self.served_keys
+                or self.authorized_subject_ids
+                or self.subject_id
+                or self.user_id
+                or (self.row_count or 0) > 0
+            ):
+                raise ValueError("a refused read carries no rows, subjects or keys")
+        if self.served_keys is not None:
+            if not self.purpose:
+                raise ValueError("served_keys requires the stated purpose")
+            if not self.consumer_id:
+                raise ValueError("served_keys requires consumer_id")
+        return self
 
 
 @router.get("/agreements/{agreement_id}/status")
@@ -1232,15 +1303,90 @@ def _subject_dids_only(values: list[str] | None, dataset_id: str) -> list[str] |
     return kept
 
 
+async def _attribute_served_keys(
+    db: AsyncSession,
+    request: Request,
+    settings,
+    req: QueryAuditRequest,
+    reported: list[str] | None,
+) -> tuple[list[str], int]:
+    """Whose rows were in this response: the DIDs behind ``req.served_keys``.
+
+    Route C of ADR-0031. The data plane knows which keys it served and must not
+    learn whose they are (`D-20`); this connector holds the pairing already, so
+    it answers here and records DIDs only. The consent question is asked again
+    with the arguments ``/internal/dataplane/authorize`` used — the same
+    consumer, dataset, purpose and wildcard admission — so the answer is the
+    current grants, and a key no current grant carries (a withdrawal racing the
+    read, or a key the data plane was never given) is counted, never named.
+
+    When the data plane also reported ``authorized_subject_ids``, the result is
+    narrowed to them: it cannot have served a subject it was not authorised for.
+    """
+    from ...services import consent_vocabulary as vocab
+    from ...services.consent_service import get_granted_subjects
+    from ...services.key_records import attribute_served_keys
+
+    served = set(req.served_keys or ())
+    if not served:
+        return [], 0
+    try:
+        purposes = vocab.normalise_purposes(req.purpose or [])
+    except vocab.VocabularyError:
+        # Authorize refuses a purpose it cannot resolve, so no grant can have
+        # served these keys: none is attributed.
+        return [], len(served)
+    consumer = req.consumer_id or ""
+    granted = await get_granted_subjects(
+        db,
+        req.dataset_id,
+        consumer,
+        purpose=purposes,
+        consent_required=True,
+        admitted_wildcard_offers=await _admitted_wildcard_offers(
+            request,
+            settings,
+            dataset_id=req.dataset_id,
+            consumer_id=consumer,
+            purposes=purposes,
+            recipient_role=None,
+        ),
+    )
+    return attribute_served_keys(
+        ((g.subject_id, g.keys) for g in granted), served, reported
+    )
+
+
 @router.post("/audit/query", status_code=202)
 async def audit_query(
     req: QueryAuditRequest,
     request: Request,
+    db: AsyncSession = Depends(get_db),
     _claims: dict = Depends(require_internal_scope),
 ):
-    """Emit a QueryExecuted provenance event from a data adapter/PEP."""
+    """Emit a QueryExecuted provenance event from a data adapter/PEP.
+
+    The response is ``{"status": "accepted"}`` whatever the attribution found,
+    so the route tells a caller nothing about whose keys it sent (ADR-0031).
+    """
     settings = get_settings()
     prov = getattr(request.app.state, "prov", None)
+    authorized = _subject_dids_only(req.authorized_subject_ids, req.dataset_id)
+    served_subject_ids: list[str] | None = None
+    unattributed: int | None = None
+    if req.served_keys is not None:
+        served_subject_ids, unattributed = await _attribute_served_keys(
+            db, request, settings, req, authorized
+        )
+        # Counts only: the keys and the DIDs are personal data.
+        log.info(
+            "audit/query: %s — %d served key(s), %d subject(s) attributed, "
+            "%d unattributed",
+            req.dataset_id,
+            len(set(req.served_keys)),
+            len(served_subject_ids),
+            unattributed,
+        )
     if prov:
         await prov.query_executed(
             data_product_id=req.dataset_id,
@@ -1251,10 +1397,13 @@ async def audit_query(
             agreement_id=req.agreement_id,
             transfer_id=req.transfer_id,
             row_count=req.row_count,
-            authorized_subject_ids=_subject_dids_only(
-                req.authorized_subject_ids, req.dataset_id
-            ),
+            authorized_subject_ids=authorized,
             decision_ref=req.decision_ref,
+            outcome=req.outcome,
+            reason=req.reason,
+            purpose=req.purpose,
+            served_subject_ids=served_subject_ids,
+            unattributed_key_count=unattributed,
         )
     return {"status": "accepted"}
 

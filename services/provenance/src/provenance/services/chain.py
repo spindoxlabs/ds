@@ -10,7 +10,8 @@ the newest rows is visible only against a head recorded elsewhere, which is why
 `verify` returns the head.
 
 **The chain hashes a pseudonym of every person id, never the id itself.**
-`canonical` replaces `subject_id`, `user_did` and `authorized_subject_ids` with
+`canonical` replaces `subject_id`, `user_did`, `authorized_subject_ids` and
+`served_subject_ids` (ADR-0031) with
 ``pseud:<HMAC-SHA256(key, id)>`` before hashing. The retention job
 (`apply_retention`) later writes that same pseudonym into the stored row, so a
 pseudonymised row hashes exactly as it did on the day it was written and the
@@ -49,7 +50,7 @@ PSEUDONYM_PREFIX = "pseud:"
 #: names the operator or client that *decided* something (`L-5`), which stays
 #: attributable for the life of the record.
 PERSON_FIELDS = ("subject_id", "user_did")
-PERSON_LIST_FIELDS = ("authorized_subject_ids",)
+PERSON_LIST_FIELDS = ("authorized_subject_ids", "served_subject_ids")
 #: The same ids as an activity node's `external_meta` carries them.
 NODE_META_FIELDS = ("subjectId",)
 NODE_META_LIST_FIELDS = ("authorizedSubjectIds",)
@@ -337,11 +338,16 @@ async def apply_retention(
         )
     ).scalars()
     for entry in logs:
-        if entry.subject_ids and any(
-            isinstance(v, str) and not v.startswith(PSEUDONYM_PREFIX)
-            for v in entry.subject_ids
-        ):
-            entry.subject_ids = [pseudonym(v) for v in entry.subject_ids]
+        changed = False
+        for name in ("subject_ids", "served_subject_ids"):
+            values = getattr(entry, name)
+            if values and any(
+                isinstance(v, str) and not v.startswith(PSEUDONYM_PREFIX)
+                for v in values
+            ):
+                setattr(entry, name, [pseudonym(v) for v in values])
+                changed = True
+        if changed:
             result.access_log += 1
 
     await session.flush()

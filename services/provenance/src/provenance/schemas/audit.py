@@ -23,6 +23,15 @@ class AccessLogEntry(BaseModel):
 class AccessLogRead(AccessLogEntry):
     id: str
     logged_at: datetime
+    # ADR-0031. `subject_ids` and `served_subject_ids` list only the subjects
+    # the reader's own organisation lists as members (`L-19`); the counts say
+    # how many there are in all. NULL / absent when the record did not say.
+    subject_count: int | None = None
+    outcome: str | None = None
+    reason: str | None = None
+    purpose: list[str] | None = None
+    served_subject_ids: list[str] | None = None
+    served_subject_count: int | None = None
 
     model_config = {"from_attributes": True}
 
@@ -32,6 +41,8 @@ class AccessLogSummary(BaseModel):
     from_: datetime | None = None
     until: datetime | None = None
     total_queries: int
+    #: Reads recorded with `outcome="refused"` (ADR-0031), included in the total.
+    refused_queries: int = 0
     unique_consumers: int
     unique_subjects: int
     queries_by_consumer: dict[str, int]

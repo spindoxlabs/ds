@@ -14,6 +14,22 @@ from __future__ import annotations
 
 import pytest
 
+from tests import FakeMembershipLookup, make_operator_headers
+
+#: The holder's operator, whose organisation lists both subjects as members —
+#: the case where the holder *is* the community (`L-19`).
+OPERATOR = make_operator_headers("holder-org")
+
+
+@pytest.fixture
+def members(client):
+    lookup = FakeMembershipLookup(
+        {"holder-org": {"did:example:alice", "did:example:bob", "did:example:carol"}}
+    )
+    client._transport.app.state.membership_lookup = lookup
+    return lookup
+
+
 QUERY_EVENT = {
     "event_type": "QueryExecuted",
     "event_id": "audit-q-1",
@@ -30,10 +46,10 @@ QUERY_EVENT = {
 
 @pytest.mark.rule("L-12")
 @pytest.mark.asyncio
-async def test_a_query_event_writes_a_compliance_row(client):
+async def test_a_query_event_writes_a_compliance_row(client, members):
     assert (await client.post("/prov/events", json=QUERY_EVENT)).status_code == 201
 
-    entries = (await client.get("/audit/log")).json()
+    entries = (await client.get("/audit/log", headers=OPERATOR)).json()
     assert len(entries) == 1
     entry = entries[0]
     assert entry["consumer_id"] == "did:web:consumer.test"
@@ -63,7 +79,7 @@ async def test_the_summary_counts_real_queries(client):
 
 @pytest.mark.rule("L-12")
 @pytest.mark.asyncio
-async def test_subject_id_narrows_the_log(client):
+async def test_subject_id_narrows_the_log(client, members):
     """Declared since the route was written and never applied — so "every query
     that touched this person's rows" returned the whole log."""
     await client.post("/prov/events", json=QUERY_EVENT)
@@ -78,15 +94,21 @@ async def test_subject_id_narrows_the_log(client):
 
     assert len((await client.get("/audit/log")).json()) == 2
 
-    alice = (await client.get("/audit/log?subject_id=did:example:alice")).json()
+    alice = (
+        await client.get("/audit/log?subject_id=did:example:alice", headers=OPERATOR)
+    ).json()
     assert len(alice) == 1
     assert "did:example:alice" in alice[0]["subject_ids"]
 
-    carol = (await client.get("/audit/log?subject_id=did:example:carol")).json()
+    carol = (
+        await client.get("/audit/log?subject_id=did:example:carol", headers=OPERATOR)
+    ).json()
     assert len(carol) == 1
     assert carol[0]["subject_ids"] == ["did:example:carol"]
 
-    assert (await client.get("/audit/log?subject_id=did:example:nobody")).json() == []
+    assert (
+        await client.get("/audit/log?subject_id=did:example:nobody", headers=OPERATOR)
+    ).json() == []
 
 
 @pytest.mark.asyncio

@@ -9,6 +9,7 @@ The consumer organisation then pulls with **its** own client token:
 
     relation → refusals → register (keys, prerequisite) → read back
       → catalogue → negotiate → transfer → EDR → rows (by key)
+      → a page and a refusal, as the holder and the member see them (ADR-0031)
       → relayed withdrawal → rows narrowed → read back → the list read
       → provenance → D-15c
 
@@ -44,9 +45,11 @@ own requests for the asset before and after.
 from __future__ import annotations
 
 import logging
+import re
 import time
 import urllib.parse
 import uuid
+from datetime import UTC, datetime
 from typing import Any
 
 from ds_e2e.consent import (
@@ -74,6 +77,15 @@ POD_DUAL = "EX000E00000002"
 #: registration lacks its prerequisite.
 POD_UNADMITTED = "EX000E00000009"
 PROVENANCE_WAIT_S = 15.0
+#: A purpose the vocabulary knows and no member consented to: ds refuses the
+#: read with a reason code (`no_consent` on this stack), and the read is
+#: recorded refused with that same code (ADR-0031).
+REFUSED_PURPOSE = "EnergyCommunityOperation"
+#: How the reference data plane relays ds's refusal: `Refused by ds: <code>`.
+REFUSAL = re.compile(r"Refused by ds: ([a-z][a-z0-9_.:-]{0,63})$")
+#: The second community member's login (`services/keycloak/realm-dataspaces-dev.json`).
+DUAL_EMAIL = "dual@example.test"
+DUAL_PASSWORD = "dual"
 
 
 class CollectorHolderFlow(BaseFlow):
@@ -82,7 +94,7 @@ class CollectorHolderFlow(BaseFlow):
         "The community registers its members' consent at the grid operator; the "
         "consumer organisation pulls exactly the registered supply points"
     )
-    rules = ("D-14", "D-15c", "D-18", "D-19", "D-20", "D-21", "X-9")
+    rules = ("D-14", "D-15c", "D-18", "D-19", "D-20", "D-21", "X-9", "L-12", "L-19")
 
     # ── entry ────────────────────────────────────────────────────────────────
 
@@ -145,6 +157,7 @@ class CollectorHolderFlow(BaseFlow):
             transfer,
             {POD_MEMBER, POD_DUAL},
         )
+        self._check_read_records(result, edr, agreement, transfer)
 
         self._relayed_withdrawal(result)
         self._expect_pods(
@@ -672,6 +685,222 @@ class CollectorHolderFlow(BaseFlow):
             pods=sorted(pods),
         )
 
+    # ── a read records whom it served and why it was refused (ADR-0031) ──────
+
+    def _pull(
+        self,
+        edr: dict[str, Any],
+        agreement: str,
+        transfer: str,
+        *,
+        purpose: str,
+        limit: int,
+    ) -> tuple[int, Any]:
+        s = self.settings
+        return self.http.post_raw(
+            f"{s.grid_operator_mock_data_plane_url}/query",
+            {"sql": f"SELECT * FROM {s.grid_meter_asset_id}", "limit": limit},
+            headers={
+                "Authorization": str(edr["authorization"]),
+                "Edc-Contract-Agreement-Id": str(edr.get("agreement_id") or agreement),
+                "Edc-Transfer-Process-Id": transfer,
+                "Edc-Purpose": purpose,
+            },
+        )
+
+    def _check_read_records(
+        self, result: FlowResult, edr: dict[str, Any], agreement: str, transfer: str
+    ) -> None:
+        """A page names exactly whom it served; a refusal says why; `D-20` holds.
+
+        The grid operator holds the members' readings and is not their community,
+        so its operator (`gridops@`, `ds-participant-admin` in `grid-operator`)
+        sees the read's subjects as counts and never a community DID. The member
+        whose rows the page served sees it in `GET /prov/my/events`, with only
+        themselves in it; the other member, served by no page since, sees none.
+        """
+        s = self.settings
+        since = datetime.now(UTC).isoformat()
+
+        status, payload = self._pull(edr, agreement, transfer, purpose=PURPOSE, limit=1)
+        rows = (payload.get("items") or []) if isinstance(payload, dict) else []
+        pods = {row.get("pod") for row in rows if isinstance(row, dict)}
+        if status != 200 or pods != {POD_MEMBER}:
+            result.fail_step(
+                "a page serves one member",
+                "the first page is not exactly the first member's supply point",
+                status_code=status,
+                pods=sorted(p for p in pods if p),
+            )
+            return
+        result.pass_step(
+            "a page serves one member", "a one-row page from the grid operator's plane"
+        )
+
+        status, body = self._pull(
+            edr, agreement, transfer, purpose=REFUSED_PURPOSE, limit=50
+        )
+        refusal = REFUSAL.search(_detail(body))
+        if status != 403 or refusal is None:
+            result.fail_step(
+                "a purpose nobody consented to is refused",
+                "the plane did not refuse it with ds's reason code",
+                status_code=status,
+                body=body,
+            )
+            return
+        code = refusal.group(1)
+        result.pass_step(
+            "a purpose nobody consented to is refused", f"403 from ds: {code}"
+        )
+
+        operator = self.http.user_headers(
+            s.grid_operator_email, s.grid_operator_password
+        )
+        served, refused, everything = self._operator_reads(operator, since)
+        community = [s.data_subject_id, s.dual_subject_id]
+        leaked = [did for did in community if did in everything] + (
+            ["a supply point"] if "EX000E" in everything else []
+        )
+        if (
+            served is None
+            or refused is None
+            or leaked
+            or served.get("ds:servedSubjectCount") != 1
+            or "ds:servedSubjectIds" in served
+            or "ds:authorizedSubjectIds" in served
+            or served.get("ds:purpose") != [PURPOSE]
+            or refused.get("ds:reason") != code
+            or refused.get("ds:purpose") != [REFUSED_PURPOSE]
+        ):
+            result.fail_step(
+                "the holder's operator sees counts, not the community's DIDs",
+                "the grid operator's provenance does not record the page as served "
+                "to one subject, the refusal with its code, or it names a community "
+                "member to an operator outside the community",
+                served=served,
+                refused=refused,
+                leaked=leaked,
+            )
+            return
+        result.pass_step(
+            "the holder's operator sees counts, not the community's DIDs",
+            f"QueryExecuted: served to 1 subject (a count), the refusal as {code}, "
+            "purpose recorded on both; no community DID and no supply point in the "
+            "grid operator's operator view (D-20)",
+            authorized=served.get("ds:authorizedSubjectCount"),
+        )
+
+        status, log_rows = self.http.raw(
+            "GET",
+            f"{s.grid_operator_provenance_url}/audit/log?"
+            + urllib.parse.urlencode({"outcome": "refused", "from": since}),
+            headers=operator,
+        )
+        listed = [
+            r
+            for r in (log_rows if isinstance(log_rows, list) else [])
+            if r.get("reason") == code and r.get("dataset_id") == s.grid_meter_asset_id
+        ]
+        if status != 200 or not listed:
+            result.fail_step(
+                "the audit log lists the refusal",
+                "`/audit/log?outcome=refused` does not list it",
+                status_code=status,
+            )
+            return
+        result.pass_step(
+            "the audit log lists the refusal",
+            "`/audit/log?outcome=refused` lists it with its code",
+        )
+
+        self._check_subject_view(result, since)
+
+    def _operator_reads(
+        self, operator: dict[str, str], since: str
+    ) -> tuple[dict[str, Any] | None, dict[str, Any] | None, str]:
+        s = self.settings
+        url = f"{s.grid_operator_provenance_url}/prov/events?" + urllib.parse.urlencode(
+            {
+                "event_type": "QueryExecuted",
+                "dataset_id": s.grid_meter_asset_id,
+                "occurred_after": since,
+            }
+        )
+        deadline = time.monotonic() + PROVENANCE_WAIT_S
+        served = refused = None
+        body: Any = None
+        while time.monotonic() < deadline:
+            _status, body = self.http.raw("GET", url, headers=operator)
+            graph = body.get("@graph") if isinstance(body, dict) else []
+            events = [e for e in graph or [] if isinstance(e, dict)]
+            served = next((e for e in events if e.get("ds:outcome") == "served"), None)
+            refused = next(
+                (e for e in events if e.get("ds:outcome") == "refused"), None
+            )
+            if served and refused:
+                break
+            time.sleep(1.0)
+        return served, refused, str(body)
+
+    def _check_subject_view(self, result: FlowResult, since: str) -> None:
+        s = self.settings
+        try:
+            svc = self.http.bearer_headers()
+            member_vc = self._resolve_user_vc(s.data_subject_email, svc)
+            other_vc = self._resolve_user_vc(DUAL_EMAIL, svc)
+        except Exception as exc:
+            result.fail_step("the member sees the read", f"no credential: {exc}")
+            return
+        query = urllib.parse.urlencode(
+            {"event_type": "QueryExecuted", "occurred_after": since}
+        )
+        url = f"{s.grid_operator_provenance_url}/prov/my/events?{query}"
+        member = {
+            "X-Subject-Id": s.data_subject_id,
+            "X-User-VC": member_vc,
+            **self.http.person_login(s.data_subject_email, s.data_subject_password),
+        }
+        other = {
+            "X-Subject-Id": s.dual_subject_id,
+            "X-User-VC": other_vc,
+            **self.http.person_login(DUAL_EMAIL, DUAL_PASSWORD),
+        }
+        status, mine = self.http.raw("GET", url, headers=member)
+        graph = mine.get("@graph") if isinstance(mine, dict) else None
+        reads = [e for e in graph or [] if isinstance(e, dict)]
+        if (
+            status != 200
+            or len(reads) != 1
+            or reads[0].get("ds:servedSubjectIds") != [s.data_subject_id]
+            or reads[0].get("ds:purpose") != [PURPOSE]
+            or any(k in reads[0] for k in ("ds:authorizedSubjectIds", "ds:rowCount"))
+            or s.dual_subject_id in str(mine)
+        ):
+            result.fail_step(
+                "the member sees the read",
+                "the served member does not see exactly the page, with only "
+                "themselves in it",
+                status_code=status,
+                reads=reads,
+            )
+            return
+        status, theirs = self.http.raw("GET", url, headers=other)
+        graph = theirs.get("@graph") if isinstance(theirs, dict) else None
+        if status != 200 or graph:
+            result.fail_step(
+                "the member sees the read",
+                "a member the page did not serve sees it",
+                status_code=status,
+                body=theirs,
+            )
+            return
+        result.pass_step(
+            "the member sees the read",
+            "GET /prov/my/events at the grid operator: the served member sees the "
+            "page with only themselves in it; the other member, not served, sees none",
+        )
+
     # ── withdrawal and what it leaves ────────────────────────────────────────
 
     def _relayed_withdrawal(self, result: FlowResult) -> None:
@@ -843,8 +1072,12 @@ class CollectorHolderFlow(BaseFlow):
 
     def _check_provenance(self, result: FlowResult) -> None:
         s = self.settings
+        # Not `subject_id=`: the grid operator is not the member's community, so
+        # its provenance names that member to nobody it serves here and answers
+        # a question about them with nothing (`L-19`). The offer and the
+        # collector find the event; the member stays withheld in it.
         url = f"{s.grid_operator_provenance_url}/prov/events?" + urllib.parse.urlencode(
-            {"event_type": "ConsentRevoked", "subject_id": s.data_subject_id}
+            {"event_type": "ConsentRevoked", "limit": 200}
         )
         deadline = time.monotonic() + PROVENANCE_WAIT_S
         events: list[dict[str, Any]] = []
@@ -861,13 +1094,19 @@ class CollectorHolderFlow(BaseFlow):
             if events:
                 break
             time.sleep(1.0)
-        leaked = [e for e in events if POD_MEMBER in str(e)]
+        leaked = [
+            e
+            for e in events
+            if POD_MEMBER in str(e)
+            or s.data_subject_id in str(e)
+            or e.get("ds:subjectWithheld") is not True
+        ]
         if not events or leaked:
             result.fail_step(
                 "provenance names the collector, never the keys",
                 "no ConsentRevoked naming the community at the grid operator"
                 if not events
-                else "a supply point reached provenance",
+                else "a supply point or the member reached the holder's view",
                 url=url,
             )
             return

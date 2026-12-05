@@ -6,6 +6,7 @@ from contextlib import asynccontextmanager
 from fastapi import Depends, FastAPI
 from fastapi.responses import JSONResponse
 
+from .services.visibility import MembershipLookup
 from .config import DEV_SUBJECT_PSEUDONYM_KEY, get_settings
 from .db.engine import verify_schema
 from .dependencies import require_read_scope, require_write_scope
@@ -135,6 +136,13 @@ async def lifespan(app: FastAPI):
 
     app.state.login_binding = (
         IdentityRegistryLoginBinding(settings.identity_registry_url)
+        if settings.identity_registry_url
+        else None
+    )
+    # `L-19`: an operator sees a read's subjects only when their own
+    # organisation lists them as members — asked with the operator's token.
+    app.state.membership_lookup = (
+        MembershipLookup(settings.identity_registry_url)
         if settings.identity_registry_url
         else None
     )

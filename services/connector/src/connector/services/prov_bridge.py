@@ -387,7 +387,21 @@ class ProvBridge:
         authorized_subject_ids: list[str] | None = None,
         event_id: str | None = None,
         decision_ref: str | None = None,
+        outcome: str | None = None,
+        reason: str | None = None,
+        purpose: list[str] | None = None,
+        served_subject_ids: list[str] | None = None,
+        unattributed_key_count: int | None = None,
     ) -> None:
+        # ADR-0031: written only when set, so a data plane that states none of
+        # them keeps the payload — and the derived event id — it had before.
+        read = {
+            "outcome": outcome,
+            "reason": reason,
+            "purpose": purpose,
+            "served_subject_ids": served_subject_ids,
+            "unattributed_key_count": unattributed_key_count,
+        }
         await self._prov.emit_event(
             {
                 "event_type": "QueryExecuted",
@@ -405,6 +419,7 @@ class ProvBridge:
                 # Only when the PEP echoed one, so an event from a PEP that
                 # predates it keeps the payload (and derived id) it had.
                 **({"decision_ref": decision_ref} if decision_ref else {}),
+                **{k: v for k, v in read.items() if v is not None},
             }
         )
 

@@ -172,6 +172,28 @@ API asks the connector whether rows may flow.
 The verdict carries a cache TTL (`CONNECTOR_DATAPLANE_DECISION_TTL`, 30 s). That window is a
 security parameter: it is how long a revoked consent can still yield rows.
 
+### What a read served, and why one was refused
+
+`POST /internal/audit/query` takes four optional fields beside the ones above
+([ADR-0031](../decisions/ADR-0031-the-control-plane-attributes-a-read.md)):
+
+| field | meaning |
+|---|---|
+| `served_keys` | the typed keys of the rows **in this response** (`<type>:<value>`); requires `purpose` and `consumer_id` |
+| `purpose` | the purpose the consumer stated (`Edc-Purpose`) |
+| `outcome` | `served` or `refused` |
+| `reason` | a refusal's code (`^[a-z][a-z0-9_.:-]{0,63}$`), only with `refused` |
+
+A refusal carries no rows, keys or subjects; an inconsistent body is a `422` whose message
+never echoes a key. The connector re-runs the grant lookup the authorization used — same
+dataset, consumer and purpose, consent required, the same admitted wildcard offers — keeps
+the subjects whose keys the response served, narrows them by the data plane's own
+`authorized_subject_ids` when it sent one, and forwards **DIDs only** as
+`served_subject_ids`. A served key no current grant carries becomes
+`unattributed_key_count`. No key is stored or logged; the log line carries counts. The answer
+is still `{"status": "accepted"}`, and the authorize response is unchanged. A body without the
+new fields emits exactly the `QueryExecuted` it did before (`L-3`, `L-19`).
+
 ### The consent wildcard
 
 A subject can grant to a **specific consumer** or to `"*"` — a standing decision covering

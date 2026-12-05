@@ -64,7 +64,23 @@ it does not know.
 | `GET /prov/chain/verify` | operators (`provenance.read`) — whether the event record is intact, and its head hash |
 
 **Keeps a compliance access log** (`/audit/log`) with a per-dataset summary, separate from the
-event graph.
+event graph. A read may state its `outcome`, a refusal's `reason`, its `purpose` and the
+subjects it served (migration `0005`); `GET /audit/log` filters on `outcome` and the summary
+counts `refused_queries`.
+
+**Shows a read's subjects only to their community and to themselves** (`L-19`,
+[ADR-0031](../decisions/ADR-0031-the-control-plane-attributes-a-read.md)). In `GET
+/prov/events`, `GET /audit/log` and the activity and lineage routes, `served_subject_ids` and
+`authorized_subject_ids` list only the subjects the operator's own organisation lists as
+members — asked of the identity registry (`GET /memberships/check`, `PROVENANCE_IDENTITY_REGISTRY_URL`)
+under the operator's own token, cached for 60 s — and count the rest
+(`served_subject_count`, `authorized_subject_count`). The single `subject_id` of any event
+follows the same rule: withheld as `subjectWithheld: true` in events and activities, and a
+subject's Agent node left out of the graph with its edges (`404` when asked for by id); the
+`subject_id=` filters answer only for a visible subject. A service token, a seat the
+registry does not answer, an outage and a pseudonym see counts. The graph carries the number of
+served subjects, never their ids. In `GET /prov/my/events`, a subject sees the reads that
+**served** their rows, each with only themselves in it.
 
 **Keeps the event record append-only and tamper-evident** (`L-17`). Every stored event is
 hash-chained onto the one before it, and `GET /prov/chain/verify` recomputes the chain. No

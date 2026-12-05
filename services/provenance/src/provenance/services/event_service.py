@@ -106,7 +106,7 @@ async def ingest_event(
         prov_node = await _materialise_data_disclosed(session, event)
 
     if isinstance(event, QueryExecuted):
-        await _record_access_log(session, event)
+        await _record_access_log(session, event, event_id)
 
     orm = DomainEventORM(
         event_type=event.event_type,
@@ -134,7 +134,9 @@ async def ingest_event(
     )
 
 
-async def _record_access_log(session: AsyncSession, event: QueryExecuted) -> None:
+async def _record_access_log(
+    session: AsyncSession, event: QueryExecuted, event_id: str | None = None
+) -> None:
     """Project a `QueryExecuted` into the compliance access log.
 
     `access_log` is the table `GET /audit/log` and `/audit/log/summary` read. This
@@ -165,6 +167,12 @@ async def _record_access_log(session: AsyncSession, event: QueryExecuted) -> Non
             rows_returned=event.row_count,
             provider_id=event.provider_did,
             logged_at=event.occurred_at,
+            # ADR-0031 — NULL when the event did not state them.
+            event_id=event_id,
+            outcome=event.outcome,
+            reason=event.reason,
+            purpose=event.purpose,
+            served_subject_ids=event.served_subject_ids,
         )
     )
 
@@ -624,6 +632,10 @@ async def _materialise_query_executed(
             "rowCount": event.row_count,
             "authorizedSubjectIds": event.authorized_subject_ids,
             "decisionRef": event.decision_ref,
+            # ADR-0031, only when stated. **Not the served subjects**: the graph
+            # is read without the operator-view filter (`L-19`), so it carries
+            # their number and never their ids.
+            **_read_meta(event),
         },
     )
     dataset = await upsert_node(
@@ -637,6 +649,21 @@ async def _materialise_query_executed(
             await session.flush()
             await _edge(session, "wasAssociatedWith", activity.id, agent.id)
     return activity
+
+
+def _read_meta(event: QueryExecuted) -> dict:
+    meta = {
+        "outcome": event.outcome,
+        "reason": event.reason,
+        "purpose": event.purpose,
+        "servedSubjectCount": (
+            len(event.served_subject_ids)
+            if event.served_subject_ids is not None
+            else None
+        ),
+        "unattributedKeyCount": event.unattributed_key_count,
+    }
+    return {k: v for k, v in meta.items() if v is not None}
 
 
 async def _materialise_access_revoked(

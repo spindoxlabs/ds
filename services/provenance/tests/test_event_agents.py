@@ -13,7 +13,19 @@ import urllib.parse
 
 import pytest
 
+from tests import FakeMembershipLookup, make_operator_headers
+
 SUBJECT = "did:example:subject-1"
+#: The subject's own community's operator, who sees them in the graph (`L-19`).
+OPERATOR = make_operator_headers("community-org")
+
+
+@pytest.fixture(autouse=True)
+def _community(client):
+    client._transport.app.state.membership_lookup = FakeMembershipLookup(
+        {"community-org": {SUBJECT}}
+    )
+
 
 REVOKED_EVENT = {
     "event_type": "AccessRevoked",
@@ -44,13 +56,15 @@ PUBLISHED_BY_A_PERSON = {
 
 
 async def _agents(client) -> dict[str, dict]:
-    body = (await client.get("/prov/agents")).json()
+    body = (await client.get("/prov/agents", headers=OPERATOR)).json()
     return {node["@id"]: node for node in body["@graph"]}
 
 
 async def _lineage(client, iri: str) -> list[dict]:
     quoted = urllib.parse.quote(iri, safe="")
-    response = await client.get(f"/prov/lineage/{quoted}?direction=both&max_depth=3")
+    response = await client.get(
+        f"/prov/lineage/{quoted}?direction=both&max_depth=3", headers=OPERATOR
+    )
     assert response.status_code == 200
     return response.json()["@graph"]
 

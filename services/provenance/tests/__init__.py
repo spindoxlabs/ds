@@ -43,3 +43,50 @@ def make_headers(scope: str = "provenance.write provenance.read") -> dict:
         algorithm="HS256",
     )
     return {"Authorization": f"Bearer {token}"}
+
+
+def make_operator_headers(
+    organisation: str = "holder-org",
+    groups: tuple[str, ...] = ("/ds-participant-admin",),
+) -> dict:
+    """A person's token: an operator seat inside one organisation (ADR-0023).
+
+    `provenance.read` comes from the seat, and the organisation is what the
+    operator-view filter (`L-19`) asks the membership registry about.
+    """
+    now = int(time.time())
+    token = pyjwt.encode(
+        {
+            "sub": f"operator-of-{organisation}",
+            "preferred_username": f"operator@{organisation}.example.org",
+            "organization": {organisation: {"groups": list(groups)}},
+            "iat": now,
+            "exp": now + 300,
+        },
+        _TEST_SIGNING_KEY,
+        algorithm="HS256",
+    )
+    return {"Authorization": f"Bearer {token}"}
+
+
+class FakeMembershipLookup:
+    """`services.visibility.MembershipLookup` without a registry.
+
+    ``rosters`` maps an organisation to its members. ``asked`` records every
+    (organisation, subject) question, so a test can show who was never asked.
+    """
+
+    def __init__(self, rosters: dict[str, set[str]]) -> None:
+        self.rosters = rosters
+        self.asked: list[tuple[str, str]] = []
+        self.tokens: list[str] = []
+
+    async def members(self, token, caller, organisations, dids):
+        self.tokens.append(token)
+        found = set()
+        for org in organisations:
+            for did in dids:
+                self.asked.append((org, did))
+                if did in self.rosters.get(org, set()):
+                    found.add(did)
+        return found

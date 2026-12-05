@@ -119,6 +119,37 @@ class AssertionPolicy:
     source: str
 
 
+def attribute_served_keys(
+    grants: Iterable[tuple[str, Iterable[str]]],
+    served_keys: Iterable[str],
+    reported: Iterable[str] | None = None,
+) -> tuple[list[str], int]:
+    """The subjects whose keys were served, and how many served keys nobody's are.
+
+    *grants* is ``(subject DID, the keys their deciding grant carries)`` per
+    current grant. A subject is attributed when any of their keys is among
+    *served_keys*; a key shared by two subjects attributes both, because the
+    rows under it are both of theirs. *reported*, when given, is the data
+    plane's own list of subjects it was authorised for, and narrows the result
+    to it. Returned sorted, so the order says nothing about the keys.
+
+    The count is of distinct served keys that no attributed subject carries.
+    Neither a key nor a DID is returned for them.
+    """
+    served = set(served_keys)
+    allowed = None if reported is None else set(reported)
+    subjects: set[str] = set()
+    covered: set[str] = set()
+    for subject, keys in grants:
+        if allowed is not None and subject not in allowed:
+            continue
+        mine = served.intersection(keys or ())
+        if mine:
+            subjects.add(subject)
+            covered |= mine
+    return sorted(subjects), len(served - covered)
+
+
 def assertion_policy(
     offer, keys: Iterable[str] | None, *, dev: bool
 ) -> AssertionPolicy:

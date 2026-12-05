@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, Field, model_serializer, model_validator
 
 
 #: A bare lowercase SHA-256 hex digest, for the R4 references (ADR-0027).
@@ -252,6 +252,55 @@ class QueryExecuted(BaseModel):
     #: PEP. It digests the agreement and the keys served, so the read can be tied
     #: to the grants whose ``keys_digest`` cover the same keys.
     decision_ref: Sha256Hex | None = None
+
+    # ── What the read served, and why it was refused (ADR-0031) ──────────────
+    #
+    # Written only when set (`_omit_unset_read_fields`): a `QueryExecuted` that
+    # states none of them dumps exactly as it did before they existed, so its
+    # stored payload, its chain hash and its derived event id do not move.
+
+    #: ``served`` or ``refused``; absent when the data plane did not say.
+    outcome: Literal["served", "refused"] | None = None
+    #: Why it was refused — a code, ds's deny reason or the data plane's own.
+    reason: str | None = Field(default=None, pattern=r"^[a-z][a-z0-9_.:-]{0,63}$")
+    #: The purpose the consumer stated for this read.
+    purpose: list[str] | None = None
+    #: The subjects whose rows were **in this response**, as pseudonymous DIDs,
+    #: resolved by the holder's connector from the keys its data plane served.
+    #: Exact, where `authorized_subject_ids` is everyone the consent admitted.
+    #: A person-id list: pseudonymised by retention (`L-18`), and shown to an
+    #: operator only for their own organisation's members (`L-19`).
+    served_subject_ids: list[str] | None = None
+    #: Served keys no current grant carried — a count, never the keys.
+    unattributed_key_count: int | None = Field(default=None, ge=0)
+
+    @model_validator(mode="after")
+    def _a_refusal_served_nothing(self) -> QueryExecuted:
+        if self.reason is not None and self.outcome != "refused":
+            raise ValueError("reason is only recorded with outcome='refused'")
+        if self.outcome == "refused" and (
+            self.served_subject_ids or (self.row_count or 0) > 0
+        ):
+            raise ValueError("a refused read served no rows and no subjects")
+        return self
+
+    @model_serializer(mode="wrap")
+    def _omit_unset_read_fields(self, handler) -> dict:
+        data = handler(self)
+        for name in READ_FIELDS:
+            if data.get(name) is None:
+                data.pop(name, None)
+        return data
+
+
+#: `QueryExecuted`'s ADR-0031 fields, written only when set.
+READ_FIELDS = (
+    "outcome",
+    "reason",
+    "purpose",
+    "served_subject_ids",
+    "unattributed_key_count",
+)
 
 
 class AccessRevoked(BaseModel):

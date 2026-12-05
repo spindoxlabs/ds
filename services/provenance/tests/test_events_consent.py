@@ -2,6 +2,8 @@
 
 import pytest
 
+from tests import make_headers
+
 
 CONSENT_GRANTED = {
     "event_type": "ConsentGranted",
@@ -77,7 +79,14 @@ async def test_new_event_ingests(client, event):
 @pytest.mark.rule("L-5")
 @pytest.mark.asyncio
 async def test_consent_granted_materialises_subject_and_dataset(client):
-    await client.post("/prov/events", json=CONSENT_GRANTED)
+    """Read by the subject's own community's operator (`L-19`)."""
+    from tests import FakeMembershipLookup, make_operator_headers
+
+    client._transport.app.state.membership_lookup = FakeMembershipLookup(
+        {"community-org": {CONSENT_GRANTED["subject_id"]}}
+    )
+    client.headers.update(make_operator_headers("community-org"))
+    await client.post("/prov/events", json=CONSENT_GRANTED, headers=make_headers())
 
     entities = await client.get("/prov/entities")
     entity_ids = [n["@id"] for n in entities.json()["@graph"]]
