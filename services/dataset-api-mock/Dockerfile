@@ -1,5 +1,5 @@
 # Build context: repo root
-FROM python:3.12-slim AS builder
+FROM python:3.15-slim AS builder
 WORKDIR /build
 
 COPY --from=ghcr.io/astral-sh/uv:latest /uv /usr/local/bin/uv
@@ -30,7 +30,7 @@ RUN uv venv /opt/venv && \
       -r /build/requirements.lock.txt -c /build/requirements.lock.txt \
       /build/ds-auth /build/governance /build/ds-obs
 
-FROM python:3.12-slim AS runtime
+FROM python:3.15-slim AS runtime
 LABEL org.opencontainers.image.description="mock dataset-api for standalone dataspace tests"
 
 WORKDIR /app
