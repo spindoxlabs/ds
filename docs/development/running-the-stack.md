@@ -215,6 +215,12 @@ checkouts outside this repository. **No task starts it** — run it by hand:
 docker compose -f docker-compose.dataset-api.yml up -d
 ```
 
+Both services refuse to start on their development defaults unless `CELINE_ENV=dev`. The
+compose file sets `CELINE_ENV: ${DS_ENV:-}`, so they follow ds's one switch: under `task`
+(which loads `.env.local`, `DS_ENV=dev`) they start, and a bare `docker compose up` with no
+`DS_ENV` is hardened and refuses, as the ds services do. Run by hand, export `DS_ENV=dev`
+first; `services/dataset-api-mock/fixtures/seed.sh` reads it from `.env.local` when it is unset.
+
 It declares its own compose project, so `task docker:stop` does not touch its containers.
 **`task docker:reset` does reach its data**, because the named volume it stores into is the
 root file's `postgres_data`.

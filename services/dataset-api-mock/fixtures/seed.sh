@@ -51,6 +51,14 @@ ROOT="$(cd "$HERE/../../.." && pwd)"
 # test, which is the one failure mode a harness must not have". A stale *image*
 # under a fresh mount is that same failure with the halves swapped. Layer
 # caching makes this a no-op when nothing upstream moved.
+# The real services' posture follows `DS_ENV` (`CELINE_ENV: ${DS_ENV:-}` in the
+# compose file), and run by hand this script has no Taskfile to load
+# `.env.local`. A dev fixture script reads the dev file; an explicit `DS_ENV`
+# in the caller's environment still wins.
+if [ -z "${DS_ENV:-}" ] && [ -f "$ROOT/.env.local" ]; then
+  DS_ENV="$(sed -n 's/^DS_ENV=//p' "$ROOT/.env.local" | tail -1)"
+  export DS_ENV
+fi
 docker compose -f "$ROOT/docker-compose.dataset-api.yml" up -d --build >/dev/null
 docker compose -f "$ROOT/docker-compose.dataset-api.yml" restart dataset-api-real >/dev/null
 sleep 8

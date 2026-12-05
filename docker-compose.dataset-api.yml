@@ -57,6 +57,11 @@ services:
       dockerfile: Dockerfile
     command: ["alembic", "upgrade", "head"]
     environment:
+      # Their posture switch, tied to ds's one: only `dev` relaxes, and unset is
+      # hardened, exactly as `DS_ENV` is for the ds services. Without it both
+      # refuse to start on their development defaults (`InsecureConfiguration`).
+      # `task` loads `.env.local` (`DS_ENV=dev`); `fixtures/seed.sh` reads it too.
+      CELINE_ENV: ${DS_ENV:-}
       # ds Postgres, not a second database server. One place to inspect state
       # when a query returns the wrong rows.
       DATABASE_URL: postgresql+psycopg://postgres:${POSTGRES_PASSWORD:-postgres}@172.17.0.1:35432/rec_registry
@@ -73,6 +78,11 @@ services:
     ports:
       - "30013:8004"
     environment:
+      # Their posture switch, tied to ds's one: only `dev` relaxes, and unset is
+      # hardened, exactly as `DS_ENV` is for the ds services. Without it both
+      # refuse to start on their development defaults (`InsecureConfiguration`).
+      # `task` loads `.env.local` (`DS_ENV=dev`); `fixtures/seed.sh` reads it too.
+      CELINE_ENV: ${DS_ENV:-}
       DATABASE_URL: postgresql+psycopg://postgres:${POSTGRES_PASSWORD:-postgres}@172.17.0.1:35432/rec_registry
       # `OidcSettings` carries its own `env_prefix="CELINE_OIDC_"`, so neither
       # `OIDC_ISSUER_URL` nor `OIDC__ISSUER_URL` is ever read — the service
@@ -117,6 +127,11 @@ services:
       dockerfile: Dockerfile
     command: ["alembic", "upgrade", "head"]
     environment:
+      # Their posture switch, tied to ds's one: only `dev` relaxes, and unset is
+      # hardened, exactly as `DS_ENV` is for the ds services. Without it both
+      # refuse to start on their development defaults (`InsecureConfiguration`).
+      # `task` loads `.env.local` (`DS_ENV=dev`); `fixtures/seed.sh` reads it too.
+      CELINE_ENV: ${DS_ENV:-}
       DATABASE_URL: postgresql+psycopg://postgres:${POSTGRES_PASSWORD:-postgres}@172.17.0.1:35432/datasets
       DATASETS_DATABASE_URL: postgresql+psycopg://postgres:${POSTGRES_PASSWORD:-postgres}@172.17.0.1:35432/datasets
     depends_on:
@@ -135,6 +150,11 @@ services:
       # `dataspaces-dataset-api-rec` first — one of them can hold it.
       - "30002:8001"
     environment:
+      # Their posture switch, tied to ds's one: only `dev` relaxes, and unset is
+      # hardened, exactly as `DS_ENV` is for the ds services. Without it both
+      # refuse to start on their development defaults (`InsecureConfiguration`).
+      # `task` loads `.env.local` (`DS_ENV=dev`); `fixtures/seed.sh` reads it too.
+      CELINE_ENV: ${DS_ENV:-}
       DATABASE_URL: postgresql+psycopg://postgres:${POSTGRES_PASSWORD:-postgres}@172.17.0.1:35432/datasets
       DATASETS_DATABASE_URL: postgresql+psycopg://postgres:${POSTGRES_PASSWORD:-postgres}@172.17.0.1:35432/datasets
 
