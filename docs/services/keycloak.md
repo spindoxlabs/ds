@@ -125,6 +125,13 @@ bundle, and may never name a platform bundle or a raw capability.
 `extra_audiences` on each client is what makes a token pass the callee's `aud` check: every
 Python service verifies `aud` against its own client id.
 
+The admin supersets declared in `clients.dataspaces.yaml` name their service's audience too —
+`identity-registry.admin` → `svc-ds-identity-registry`, `connector.admin` → `svc-ds-connector`
+(ADR-0026). They pass every `{service}.*` permission check, and some of those routes also
+check `aud`; without the audience a token holding the superset was refused at each of them,
+which on a freshly imported realm stopped `e2e:scenario:apply` from issuing a subject and
+adding a membership. `libs/ds-auth/tests/test_admin_scope_audience.py` keeps them in step.
+
 ## The browser login client
 
 The portal is not an OIDC client, so the realm needs **one** browser-login client, named as

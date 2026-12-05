@@ -80,10 +80,20 @@ scopes:
   # rather than in the file that crosses: a realm ds owns may hand its operator
   # the superset, a realm ds is a guest in is not ds's to widen. A generator used
   # to strip these on the way across; the split states it instead.
+  #
+  # **Each names its service's audience** (ADR-0026). The superset passes every
+  # `{service}.*` permission check, including the routes that also check `aud` —
+  # credential issuance, membership writes, the Keycloak sync, the collector
+  # reads. Without an audience the scope opened those routes on paper and a
+  # token holding it was refused at every one of them ("its aud does not name
+  # 'svc-ds-identity-registry'"), which is how `e2e:scenario:apply` failed to
+  # issue a subject and add a membership on a freshly imported realm.
   - name: identity-registry.admin
     description: Admin access to dataspace identity-registry API
+    audience: svc-ds-identity-registry
   - name: connector.admin
     description: Provider management (sync, assets, policies, contracts)
+    audience: svc-ds-connector
 
 # =============================================================================
 # CLIENTS
