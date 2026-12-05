@@ -138,9 +138,13 @@ def _print_summary(
     console.print("\n[bold]Summary[/bold]")
     console.print(f"  [dim]data plane:[/dim] {settings.data_plane_label}")
     for r in results:
-        failed = [s.name for s in r.steps if s.status == "FAIL"]
+        failed = [s for s in r.steps if s.status == "FAIL"]
         if failed:
-            suffix = f" — first failure: {failed[0]}"
+            suffix = f" — first failure: {failed[0].name}"
+            if failed[0].name == "configuration":
+                # A missing target is fixed by setting it, so the summary names
+                # the settings rather than sending the reader up the log.
+                suffix += f" — {failed[0].detail}"
         elif r.skipped:
             # The reason, not just the word: a skipped flow's whole value is
             # telling the reader which target does cover it.

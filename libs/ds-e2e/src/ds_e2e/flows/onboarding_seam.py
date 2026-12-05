@@ -58,6 +58,7 @@ log = logging.getLogger(__name__)
 SHA256_HEX_LEN = 64
 
 
+# @verifies US-0002.1
 class OnboardingSeamFlow(BaseFlow):
     name = "onboarding-seam"
     description = (

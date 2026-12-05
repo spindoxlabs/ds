@@ -164,6 +164,8 @@ class _ChainFlow(BaseFlow):
 # ── Chain 1 ──────────────────────────────────────────────────────────────────
 
 
+# @verifies US-0001.4
+# @verifies US-0003.1
 class ChainCommunityFlow(_ChainFlow):
     """Community → members → grid operator (measurements)."""
 
@@ -363,6 +365,7 @@ class ChainCommunityFlow(_ChainFlow):
 # ── Chain 2 ──────────────────────────────────────────────────────────────────
 
 
+# @verifies US-0002.5
 class ChainPartnerFlow(_ChainFlow):
     """Community → partner → members → grid operator (measurements)."""
 
@@ -547,6 +550,7 @@ class ChainPartnerFlow(_ChainFlow):
 # ── Chain 3 ──────────────────────────────────────────────────────────────────
 
 
+# @verifies US-0003.2
 class ChainUnbundlingFlow(_ChainFlow):
     """Grid operator (operations) → community → members → grid operator (metering)."""
 

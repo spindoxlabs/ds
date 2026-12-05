@@ -127,6 +127,48 @@ def test_the_real_planes_catalogue_declares_the_row_policy_governance_declares()
     assert declared == expected
 
 
+#: The organization-layer datasets: in governance and in the real plane's
+#: catalogue, and nowhere in the mock (no flow sends them there).
+ORGANIZATION_LAYER = (
+    "datasets.gold.org_settlements",
+    "datasets.gold.dso_settlements",
+    "datasets.gold.withheld_settlements",
+)
+
+
+@pytest.mark.parametrize("dataset", ORGANIZATION_LAYER)
+def test_the_organization_layer_datasets_declare_the_row_policy_governance_declares(dataset):
+    """Both layers, on the real plane, exactly as governance states them.
+
+    On the EDR path the organization layer is the real dataset-api's own
+    declaration (GS-13): ds's verdict carries the consumer's organizations,
+    and this catalogue alone says which column they narrow and which type
+    admits them. A catalogue that dropped `org_type`, or named another column,
+    would pass the consumer rows governance withholds from it.
+    """
+    catalogue = yaml.safe_load(CATALOGUE_FIXTURE.read_text())["datasets"]
+    declared = catalogue[dataset]["lineage"]["facets"]["governance"]["rowFilters"]
+    expected = yaml.safe_load(GOVERNANCE.read_text())["sources"][dataset]["row_filters"]
+    assert declared == expected
+
+
+def test_the_organization_layer_datasets_cover_the_three_cases():
+    """A matching column, a type the dev consumer lacks, and `deny_all`."""
+    doc = yaml.safe_load(GOVERNANCE.read_text())["sources"]
+    layers = {name: {f["binds"]: f for f in doc[name]["row_filters"]} for name in ORGANIZATION_LAYER}
+    for name in ORGANIZATION_LAYER:
+        assert layers[name]["person"]["handler"] == "allow_all", name
+    rows, mismatch, denied = (layers[n]["organization"] for n in ORGANIZATION_LAYER)
+    assert rows["handler"] == "organization_match" and "org_type" not in rows["args"]
+    assert mismatch["handler"] == "organization_match" and mismatch["args"]["org_type"]
+    assert denied["handler"] == "deny_all"
+
+
+def test_the_organization_layer_datasets_are_not_served_by_the_mock():
+    """The real plane only: the mock implements no organization layer."""
+    assert not set(ORGANIZATION_LAYER) & set(DATASETS)
+
+
 def test_every_area_of_the_rec_fixture_is_one_primary_substation():
     """rec-registry schema 0.7, which the registry enforces on import.
 

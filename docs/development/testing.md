@@ -28,6 +28,30 @@ harness reporting a healthy dataspace while asserting nothing.
 **`docker:*` remains the mode that answers the whole suite.** Skipping is how dev stays
 usable for iteration, not a reason to stop confirming in docker.
 
+**A skip stands for a topology, never for missing configuration.** The two `dev:*` cases
+above (`fail-closed`'s container, and `organisation-token`'s published management port,
+which host JVMs hold by construction) are the only skips left, both detected rather than
+configured. A target or setting a flow needs and the deployment does not name is a `FAIL`
+whose detail names the setting, and the summary repeats it:
+
+```text
+FAIL organization-rows — first failure: configuration — this deployment names no target
+for the flow, so nothing was asserted. Missing: E2E_ORG_ROWS_ASSET_ID
+```
+
+The local stack names every target. The organization-layer flows (`organization-rows`,
+`layer-verdicts`, `organization-reissue`) assert on three REC datasets declared in
+`services/connector/governance-rec/governance.yaml` (`datasets.gold.org_settlements`,
+`dso_settlements`, `withheld_settlements`), whose rows `services/dataset-api-mock/fixtures/seed.sh` loads into the
+real dataset-api, and `.env.local` sets their `E2E_ORG_ROWS_*`, `E2E_ORG_MISMATCH_*`,
+`E2E_DENY_ALL_*`, `E2E_CONSUMER_ORGANIZATION_*` and `E2E_IR_CLI_COMMAND`. They need the
+real plane: the mock implements no organization layer and no flow sends these datasets to
+it. In docker, `task e2e:all` therefore reports no `SKIP` at all.
+
+A check that runs only half of what it claims is a `FAIL` as well, not a `PASS` with
+"skipped" in its detail: `dcp-trust`'s status list (404) and cross-DID probe (no token), and
+`authz-perimeter`'s enumeration comparison (no foreign record provisioned).
+
 ## The rule these layers exist for
 
 **A green run is only evidence about the thing that actually ran.** Three failures in this

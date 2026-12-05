@@ -1,6 +1,7 @@
 # Catalogue fixture for the **real** dataset-api, used by the ds e2e stack.
 #
-# One consent-gated dataset, declared the way every governance.yaml in the
+# One consent-gated dataset (and, at the end, three organization-layer ones),
+# the first declared the way every governance.yaml in the
 # producer pipelines declares one: a `rec_registry` row filter on `device_id`. That
 # handler resolves *devices from a member*, which is precisely the shape a
 # dataspace query has to work with — the consumer is authorised for the subjects
@@ -142,4 +143,179 @@ datasets:
                 column: device_id
             - handler: allow_all
               binds: organization
+    access_level: restricted
+
+  # ── The three organization-layer datasets ─────────────────────────────────
+  #
+  # `governance-rec/governance.yaml` declares them (`organization-rows`,
+  # `layer-verdicts`, `organization-reissue`); the rows are `seed.sh`'s
+  # `ds_e2e.*_settlements`. `rowFilters` states **both layers exactly as
+  # governance does** — `test_dataset_fixtures.py` compares them — because the
+  # organization layer is this service's own declaration on the EDR path
+  # (GS-13): ds's verdict carries the consumer's organizations, and this
+  # catalogue says which column they narrow. No ontology mapping: none is
+  # declared in governance either.
+  datasets.gold.org_settlements:
+    title: Settlements per organization
+    description: Monthly settlement totals, one set per organization; each organization is served
+      its own rows through an agreement.
+    backend_type: postgres
+    backend_config:
+      table: ds_e2e.org_settlements
+    expose: true
+    dataspace_expose: true
+    ontology_path: null
+    schema_override_path: null
+    tags:
+      keywords:
+      - schema:ds_e2e
+      - type:table
+      - classification:green
+      accessRights: restricted
+    lineage:
+      namespace: datasets.gold
+      name: datasets.gold.org_settlements
+      sourceName: postgres
+      facets:
+        schema:
+          _producer: ds-e2e/fixture
+          _schemaURL: https://openlineage.io/spec/facets/1-0-0/SchemaDatasetFacet.json
+          fields:
+          - name: period
+            type: DATE
+            description: null
+          - name: organization_id
+            type: TEXT
+            description: The owner id of the organization the row belongs to, as its OrganizationCredential
+              names it
+          - name: amount_eur
+            type: DOUBLE PRECISION
+            description: null
+        governance:
+          _producer: ds-e2e/fixture
+          _schemaURL: file:///GovernanceDatasetFacet.schema.json
+          title: null
+          description: null
+          accessLevel: restricted
+          classification: green
+          license: null
+          attribution: null
+          retentionDays: 365
+          sourceSystem: postgres
+          rowFilters:
+          - handler: allow_all
+            binds: person
+          - handler: organization_match
+            binds: organization
+            args:
+              column: organization_id
+    access_level: restricted
+  datasets.gold.dso_settlements:
+    title: Settlements per grid operator
+    description: Settlement totals that concern grid operators only; an organization not of
+      type dso gets no rows.
+    backend_type: postgres
+    backend_config:
+      table: ds_e2e.dso_settlements
+    expose: true
+    dataspace_expose: true
+    ontology_path: null
+    schema_override_path: null
+    tags:
+      keywords:
+      - schema:ds_e2e
+      - type:table
+      - classification:green
+      accessRights: restricted
+    lineage:
+      namespace: datasets.gold
+      name: datasets.gold.dso_settlements
+      sourceName: postgres
+      facets:
+        schema:
+          _producer: ds-e2e/fixture
+          _schemaURL: https://openlineage.io/spec/facets/1-0-0/SchemaDatasetFacet.json
+          fields:
+          - name: period
+            type: DATE
+            description: null
+          - name: organization_id
+            type: TEXT
+            description: The owner id of the organization the row belongs to, as its OrganizationCredential
+              names it
+          - name: amount_eur
+            type: DOUBLE PRECISION
+            description: null
+        governance:
+          _producer: ds-e2e/fixture
+          _schemaURL: file:///GovernanceDatasetFacet.schema.json
+          title: null
+          description: null
+          accessLevel: restricted
+          classification: green
+          license: null
+          attribution: null
+          retentionDays: 365
+          sourceSystem: postgres
+          rowFilters:
+          - handler: allow_all
+            binds: person
+          - handler: organization_match
+            binds: organization
+            args:
+              column: organization_id
+              org_type: dso
+    access_level: restricted
+  datasets.gold.withheld_settlements:
+    title: Withheld settlements
+    description: 'Settlement totals held back from every organization: the organization layer
+      is deny_all.'
+    backend_type: postgres
+    backend_config:
+      table: ds_e2e.withheld_settlements
+    expose: true
+    dataspace_expose: true
+    ontology_path: null
+    schema_override_path: null
+    tags:
+      keywords:
+      - schema:ds_e2e
+      - type:table
+      - classification:green
+      accessRights: restricted
+    lineage:
+      namespace: datasets.gold
+      name: datasets.gold.withheld_settlements
+      sourceName: postgres
+      facets:
+        schema:
+          _producer: ds-e2e/fixture
+          _schemaURL: https://openlineage.io/spec/facets/1-0-0/SchemaDatasetFacet.json
+          fields:
+          - name: period
+            type: DATE
+            description: null
+          - name: organization_id
+            type: TEXT
+            description: The owner id of the organization the row belongs to, as its OrganizationCredential
+              names it
+          - name: amount_eur
+            type: DOUBLE PRECISION
+            description: null
+        governance:
+          _producer: ds-e2e/fixture
+          _schemaURL: file:///GovernanceDatasetFacet.schema.json
+          title: null
+          description: null
+          accessLevel: restricted
+          classification: green
+          license: null
+          attribution: null
+          retentionDays: 365
+          sourceSystem: postgres
+          rowFilters:
+          - handler: allow_all
+            binds: person
+          - handler: deny_all
+            binds: organization
     access_level: restricted

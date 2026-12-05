@@ -317,6 +317,7 @@ PROBE_PAYLOADS: dict[tuple[str, str, str], dict[str, Any]] = {
 REFUSAL_STATUSES = (401, 403)
 
 
+# @verifies US-0007.1
 class ApiContractFlow(BaseFlow):
     name = "api-contract"
     description = (

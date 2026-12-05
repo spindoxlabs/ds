@@ -9,6 +9,7 @@ from ds_e2e.models import FlowResult
 log = logging.getLogger(__name__)
 
 
+# @verifies US-0005.2
 class UC2Flow(BaseFlow):
     """GP-2 / UC-2+UC-3: org shares aggregate data — owner-scoped negotiation."""
 

@@ -39,6 +39,7 @@ from ds_e2e.models import FlowResult
 log = logging.getLogger(__name__)
 
 
+# @verifies US-0007.2
 class AuthzPerimeterFlow(BaseFlow):
     name = "authz-perimeter"
     description = (
@@ -364,8 +365,8 @@ class AuthzPerimeterFlow(BaseFlow):
 
         # A record that genuinely belongs to someone else. Provisioned through
         # the operator path so the flow does not depend on prior state; if the
-        # provisioning is unavailable the probe degrades to the fabricated-id
-        # assertion rather than silently passing.
+        # provisioning fails, the step fails — the comparison is the assertion.
+        provision_error = "the answer named no record id"
         try:
             rows = (
                 self.http.post(
@@ -386,6 +387,7 @@ class AuthzPerimeterFlow(BaseFlow):
         except Exception as exc:
             log.debug("Could not provision a foreign consent row: %s", exc)
             foreign_id = None
+            provision_error = f"{type(exc).__name__}: {exc}"
 
         if status_fabricated < 400:
             result.fail_step(
@@ -396,12 +398,17 @@ class AuthzPerimeterFlow(BaseFlow):
             return
 
         if foreign_id is None:
-            result.pass_step(
+            # A FAIL, not a pass with "skipped" in it: the oracle is the
+            # *comparison*, and a fabricated id refused on its own proves
+            # nothing about someone else's record. The provisioning is the
+            # stack's own operator path, so its absence is a defect to see.
+            result.fail_step(
                 "enumeration resistance",
-                "a fabricated consent id is refused (foreign-record comparison skipped "
-                "— "
-                "operator provisioning unavailable)",
+                "a fabricated consent id is refused, but no foreign consent record "
+                "could be provisioned through /consent/admin/shares, so the "
+                "comparison that makes this an assertion was not run",
                 fabricated=status_fabricated,
+                provisioning=provision_error,
             )
             return
 

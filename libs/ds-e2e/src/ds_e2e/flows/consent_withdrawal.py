@@ -82,6 +82,7 @@ STARTED_TRANSFER_STATES = {"STARTED"}
 STOPPED_TRANSFER_STATES = {"TERMINATED", "TERMINATING", "DEPROVISIONED", "COMPLETED"}
 
 
+# @verifies US-0001.3
 class ConsentWithdrawalFlow(BaseFlow):
     name = "consent-withdrawal"
     description = (

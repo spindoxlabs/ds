@@ -2,7 +2,7 @@
 
 **Generated. Do not edit.** `task rulebook:status` rewrites this file from `docs/blueprints/`, `docs/rulebook/`, the coverage manifest and the test sources. It is committed so that drift shows up in a diff.
 
-Generated 2026-12-04 from `1cc08c5-dirty`.
+Generated 2026-12-05 from `e81a28a-dirty`.
 
 This page measures **linkage**, not correctness. A rule is *evidenced* when a test node names it — not when that node passes. Whether the suite is green is the runner's answer; see `docs/development/testing.md`. What this page can say, and no hand-written status can, is whether a claim has a runnable referent at all.
 
@@ -20,7 +20,7 @@ This page measures **linkage**, not correctness. A rule is *evidenced* when a te
 | …claiming enforcement (`Enforced` / `Partly enforced`) | 145 |
 | …of those, **evidenced by a test that names them** | 145 |
 | …of those, **unevidenced** | 0 |
-| Test nodes declaring a rule | 1335 |
+| Test nodes declaring a rule | 1337 |
 | Structural problems | 0 |
 
 **100% of the rules that claim enforcement can name a test.** That number is the one to move.
@@ -184,7 +184,7 @@ None. Every rule claiming enforcement names at least one test node.
 | `D-17` | Enforced | ✅ evidenced | e2e×1, unit×1 | `consent-withdrawal`, `services/connector/tests/test_stacked_withdrawals.py::test_refused_from_the_first_withdrawal_and_after_the_second` |
 | `D-18` | Enforced | ✅ evidenced | e2e×2, unit×12 | `collector-holder`, `consent-request`, `services/connector/tests/test_consent_ask_projection.py::test_consent_gated_dataset_asks_when_capacity_is_unprovable` +11 more |
 | `D-19` | Enforced | ✅ evidenced | e2e×2, unit×7 | `collector-holder`, `consent-request`, `services/connector/tests/test_authorizations.py::test_authorizations_empty` +6 more |
-| `D-20` | Enforced | ✅ evidenced | e2e×4, integration×1, unit×72 | `authz-perimeter`, `collector-holder`, `holder-keys` +74 more |
+| `D-20` | Enforced | ✅ evidenced | e2e×4, integration×1, unit×73 | `authz-perimeter`, `collector-holder`, `holder-keys` +75 more |
 | `D-21` | Enforced | ✅ evidenced | e2e×2, integration×1, unit×20 | `collector-holder`, `uc1`, `services/identity-registry/tests/integration/test_consent_collectors.py::test_the_cli_the_admin_api_and_the_check_agree` +20 more |
 | `D-22` | Enforced | ✅ evidenced | unit×3 | `services/identity-registry/tests/test_did.py::test_user_did_document_no_auth`, `services/identity-registry/tests/test_did.py::test_the_did_path_route_does_not_shadow_dids`, `services/identity-registry/tests/test_did.py::test_path_form_resolves_a_user_did` |
 | `D-22a` | Enforced | ✅ evidenced | unit×2 | `services/identity-registry/tests/test_custody.py::test_the_credential_records_who_attested_the_person`, `services/identity-registry/tests/test_did.py::test_path_form_resolves_a_user_did` |
@@ -241,7 +241,7 @@ None. Every rule claiming enforcement names at least one test node.
 | `L-16` | Declared | · consistent | — | — |
 | `L-17` | Enforced | ✅ evidenced | integration×1, unit×10 | `services/provenance/tests/integration/test_chain_backfill.py::test_existing_rows_are_chained_by_the_migration`, `services/provenance/tests/test_chain.py::test_each_event_is_chained_onto_the_last`, `services/provenance/tests/test_chain.py::test_a_changed_record_is_found` +8 more |
 | `L-18` | Enforced | ✅ evidenced | unit×15 | `services/provenance/tests/test_chain.py::test_the_chain_hashes_the_pseudonym_not_the_id`, `services/provenance/tests/test_chain.py::test_the_pseudonym_is_keyed`, `services/provenance/tests/test_chain.py::test_retention_pseudonymises_old_records_only` +12 more |
-| `L-19` | Enforced | ✅ evidenced | e2e×1, integration×2, unit×38 | `collector-holder`, `services/provenance/tests/integration/test_read_outcome_migration.py::test_0005_up_and_down_keeps_existing_rows`, `services/provenance/tests/integration/test_read_outcome_migration.py::test_a_served_read_is_projected_and_found_by_its_subject` +38 more |
+| `L-19` | Enforced | ✅ evidenced | e2e×1, integration×2, unit×39 | `collector-holder`, `services/provenance/tests/integration/test_read_outcome_migration.py::test_0005_up_and_down_keeps_existing_rows`, `services/provenance/tests/integration/test_read_outcome_migration.py::test_a_served_read_is_projected_and_found_by_its_subject` +39 more |
 
 ## Blueprint coverage
 

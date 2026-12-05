@@ -182,6 +182,105 @@
     }
   },
   "connector/governance-rec": {
+    "datasets.gold.dso_settlements": {
+      "access_level": "restricted",
+      "access_requirements": null,
+      "attribution": null,
+      "classification": "green",
+      "dataspace": {
+        "asset": {
+          "content_type": "application/json",
+          "id": "datasets.gold.dso_settlements"
+        },
+        "consent_on_revocation": "terminate",
+        "consent_required": false,
+        "consent_scope": "per_subject",
+        "contract": {
+          "access_policy_id": null,
+          "contract_definition_id": null,
+          "contract_policy_id": null
+        },
+        "contract_required": false,
+        "data_address": {
+          "base_url": "http://dataset-api-rec:30002/query",
+          "proxy_path": false,
+          "proxy_query_params": true,
+          "query_params": {},
+          "type": "HttpData"
+        },
+        "expose": true,
+        "medallion": "gold",
+        "obligations": {
+          "anonymize_before_use": false,
+          "attribution": false,
+          "delete_after_days": null,
+          "notify_on_access": false
+        },
+        "odrl_action": "use",
+        "permitted_actions": null,
+        "prohibited_actions": null,
+        "purpose": [
+          "EnergyCommunityOperation"
+        ],
+        "sharing_offers": [],
+        "valid_from": null,
+        "valid_until": null
+      },
+      "dcat": {
+        "accrual_periodicity": "http://publications.europa.eu/resource/authority/frequency/DAILY",
+        "conforms_to": null,
+        "language_uris": [],
+        "publisher_uri": null,
+        "spatial_uris": [
+          "http://publications.europa.eu/resource/authority/continent/EUROPE"
+        ],
+        "temporal": {
+          "end": null,
+          "start": "2024-01-01"
+        },
+        "themes": [
+          "http://publications.europa.eu/resource/authority/data-theme/ENER"
+        ]
+      },
+      "description": "Settlement totals that concern grid operators only. The organization layer admits an organization of type `dso`; any other gets no rows.",
+      "documentation_url": null,
+      "expose": null,
+      "extra": {},
+      "license": "CC-BY-4.0",
+      "ontology": null,
+      "ownership": [
+        [
+          "example-org",
+          "DATA_OWNER"
+        ]
+      ],
+      "retention_days": 365,
+      "row_filters": [
+        {
+          "args": {
+            "column": null
+          },
+          "binds": "person",
+          "handler": "allow_all"
+        },
+        {
+          "args": {
+            "column": "organization_id",
+            "org_type": "dso"
+          },
+          "binds": "organization",
+          "handler": "organization_match"
+        }
+      ],
+      "source_system": "REC settlement",
+      "tags": [
+        "gold",
+        "organization",
+        "settlements"
+      ],
+      "title": "Settlements per grid operator (Gold)",
+      "user_filter_column": null
+    },
     "datasets.gold.flex_forecast": {
       "access_level": "internal",
       "access_requirements": "partner",
@@ -479,6 +578,202 @@
         "weather"
       ],
       "title": "Open-Meteo Weather ML Features (Gold)",
+      "user_filter_column": null
+    },
+    "datasets.gold.org_settlements": {
+      "access_level": "restricted",
+      "access_requirements": null,
+      "attribution": null,
+      "classification": "green",
+      "dataspace": {
+        "asset": {
+          "content_type": "application/json",
+          "id": "datasets.gold.org_settlements"
+        },
+        "consent_on_revocation": "terminate",
+        "consent_required": false,
+        "consent_scope": "per_subject",
+        "contract": {
+          "access_policy_id": null,
+          "contract_definition_id": null,
+          "contract_policy_id": null
+        },
+        "contract_required": false,
+        "data_address": {
+          "base_url": "http://dataset-api-rec:30002/query",
+          "proxy_path": false,
+          "proxy_query_params": true,
+          "query_params": {},
+          "type": "HttpData"
+        },
+        "expose": true,
+        "medallion": "gold",
+        "obligations": {
+          "anonymize_before_use": false,
+          "attribution": false,
+          "delete_after_days": null,
+          "notify_on_access": false
+        },
+        "odrl_action": "use",
+        "permitted_actions": null,
+        "prohibited_actions": null,
+        "purpose": [
+          "EnergyCommunityOperation"
+        ],
+        "sharing_offers": [],
+        "valid_from": null,
+        "valid_until": null
+      },
+      "dcat": {
+        "accrual_periodicity": "http://publications.europa.eu/resource/authority/frequency/DAILY",
+        "conforms_to": null,
+        "language_uris": [],
+        "publisher_uri": null,
+        "spatial_uris": [
+          "http://publications.europa.eu/resource/authority/continent/EUROPE"
+        ],
+        "temporal": {
+          "end": null,
+          "start": "2024-01-01"
+        },
+        "themes": [
+          "http://publications.europa.eu/resource/authority/data-theme/ENER"
+        ]
+      },
+      "description": "Monthly settlement totals, one set per organization. Each organization is served its own rows through an agreement, and no other's.",
+      "documentation_url": null,
+      "expose": null,
+      "extra": {},
+      "license": "CC-BY-4.0",
+      "ontology": null,
+      "ownership": [
+        [
+          "example-org",
+          "DATA_OWNER"
+        ]
+      ],
+      "retention_days": 365,
+      "row_filters": [
+        {
+          "args": {
+            "column": null
+          },
+          "binds": "person",
+          "handler": "allow_all"
+        },
+        {
+          "args": {
+            "column": "organization_id"
+          },
+          "binds": "organization",
+          "handler": "organization_match"
+        }
+      ],
+      "source_system": "REC settlement",
+      "tags": [
+        "gold",
+        "organization",
+        "settlements"
+      ],
+      "title": "Settlements per organization (Gold)",
+      "user_filter_column": null
+    },
+    "datasets.gold.withheld_settlements": {
+      "access_level": "restricted",
+      "access_requirements": null,
+      "attribution": null,
+      "classification": "green",
+      "dataspace": {
+        "asset": {
+          "content_type": "application/json",
+          "id": "datasets.gold.withheld_settlements"
+        },
+        "consent_on_revocation": "terminate",
+        "consent_required": false,
+        "consent_scope": "per_subject",
+        "contract": {
+          "access_policy_id": null,
+          "contract_definition_id": null,
+          "contract_policy_id": null
+        },
+        "contract_required": false,
+        "data_address": {
+          "base_url": "http://dataset-api-rec:30002/query",
+          "proxy_path": false,
+          "proxy_query_params": true,
+          "query_params": {},
+          "type": "HttpData"
+        },
+        "expose": true,
+        "medallion": "gold",
+        "obligations": {
+          "anonymize_before_use": false,
+          "attribution": false,
+          "delete_after_days": null,
+          "notify_on_access": false
+        },
+        "odrl_action": "use",
+        "permitted_actions": null,
+        "prohibited_actions": null,
+        "purpose": [
+          "EnergyCommunityOperation"
+        ],
+        "sharing_offers": [],
+        "valid_from": null,
+        "valid_until": null
+      },
+      "dcat": {
+        "accrual_periodicity": "http://publications.europa.eu/resource/authority/frequency/DAILY",
+        "conforms_to": null,
+        "language_uris": [],
+        "publisher_uri": null,
+        "spatial_uris": [
+          "http://publications.europa.eu/resource/authority/continent/EUROPE"
+        ],
+        "temporal": {
+          "end": null,
+          "start": "2024-01-01"
+        },
+        "themes": [
+          "http://publications.europa.eu/resource/authority/data-theme/ENER"
+        ]
+      },
+      "description": "Settlement totals held back from every organization. Offered, agreeable, and refused at query time: the organization layer is `deny_all`.",
+      "documentation_url": null,
+      "expose": null,
+      "extra": {},
+      "license": "CC-BY-4.0",
+      "ontology": null,
+      "ownership": [
+        [
+          "example-org",
+          "DATA_OWNER"
+        ]
+      ],
+      "retention_days": 365,
+      "row_filters": [
+        {
+          "args": {
+            "column": null
+          },
+          "binds": "person",
+          "handler": "allow_all"
+        },
+        {
+          "args": {
+            "column": null
+          },
+          "binds": "organization",
+          "handler": "deny_all"
+        }
+      ],
+      "source_system": "REC settlement",
+      "tags": [
+        "gold",
+        "organization",
+        "settlements"
+      ],
+      "title": "Withheld settlements (Gold)",
       "user_filter_column": null
     },
     "datasets.silver.meters_15m": {

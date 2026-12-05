@@ -219,3 +219,116 @@ sources:
         base_url: "http://dataset-api-rec:30002/query"
         proxy_path: false
         proxy_query_params: true
+
+  # ── Three organization-layer datasets ─────────────────────────────────────
+  #
+  # The targets of `ds-e2e --flow organization-rows`, `layer-verdicts` and
+  # `organization-reissue` (rulebook `X-17`/`X-18`, `X-19`, `P-30`/`P-31`),
+  # named in `.env.local` as `E2E_ORG_ROWS_*`, `E2E_ORG_MISMATCH_*` and
+  # `E2E_DENY_ALL_*`. Each states both row-policy layers; none has a person
+  # behind its rows, so the person layer is `allow_all` and none is gated on
+  # consent. Their rows are in the real dataset-api only
+  # (`services/dataset-api-mock/fixtures/seed.sh`, `ds_e2e_catalogue.yaml`),
+  # whose catalogue declares the same layers — `test_dataset_fixtures.py` holds
+  # the two to each other.
+  #
+  # Rows of several organizations, keyed by the owner id the
+  # `OrganizationCredential` carries as `organizationId`, so a consumer served
+  # all of them, or none, is told apart from one served its own.
+  datasets.gold.org_settlements:
+    title: "Settlements per organization (Gold)"
+    description: >-
+      Monthly settlement totals, one set per organization. Each organization is
+      served its own rows through an agreement, and no other's.
+    license: CC-BY-4.0
+    access_level: restricted
+    classification: green
+    tags: [settlements, gold, organization]
+    source_system: REC settlement
+    row_filters:
+      # **`allow_all` on the person layer is no consent signal** (`X-19`):
+      # the dataset is offered with no consent constraint and is answered
+      # without anyone named.
+      - handler: allow_all
+        binds: person
+      # The rows of the organization the consumer presented, and only those.
+      - handler: organization_match
+        binds: organization
+        args:
+          column: organization_id
+    dataspace:
+      expose: true
+      medallion: gold
+      purpose: [EnergyCommunityOperation]
+      asset:
+        id: "datasets.gold.org_settlements"
+        content_type: "application/json"
+      data_address:
+        type: HttpData
+        base_url: "http://dataset-api-rec:30002/query"
+        proxy_path: false
+        proxy_query_params: true
+
+  datasets.gold.dso_settlements:
+    title: "Settlements per grid operator (Gold)"
+    description: >-
+      Settlement totals that concern grid operators only. The organization
+      layer admits an organization of type `dso`; any other gets no rows.
+    license: CC-BY-4.0
+    access_level: restricted
+    classification: green
+    tags: [settlements, gold, organization]
+    source_system: REC settlement
+    row_filters:
+      - handler: allow_all
+        binds: person
+      # The dev consumer's `OrganizationCredential` carries no
+      # `organizationType` (its owner declares no `organization.role`), so
+      # through an agreement it is served no row of this dataset.
+      - handler: organization_match
+        binds: organization
+        args:
+          column: organization_id
+          org_type: dso
+    dataspace:
+      expose: true
+      medallion: gold
+      purpose: [EnergyCommunityOperation]
+      asset:
+        id: "datasets.gold.dso_settlements"
+        content_type: "application/json"
+      data_address:
+        type: HttpData
+        base_url: "http://dataset-api-rec:30002/query"
+        proxy_path: false
+        proxy_query_params: true
+
+  datasets.gold.withheld_settlements:
+    title: "Withheld settlements (Gold)"
+    description: >-
+      Settlement totals held back from every organization. Offered, agreeable,
+      and refused at query time: the organization layer is `deny_all`.
+    license: CC-BY-4.0
+    access_level: restricted
+    classification: green
+    tags: [settlements, gold, organization]
+    source_system: REC settlement
+    row_filters:
+      - handler: allow_all
+        binds: person
+      # No row leaves, whoever asks: refused `row_policy_denied`, even through
+      # a live agreement.
+      - handler: deny_all
+        binds: organization
+    dataspace:
+      expose: true
+      medallion: gold
+      purpose: [EnergyCommunityOperation]
+      asset:
+        id: "datasets.gold.withheld_settlements"
+        content_type: "application/json"
+      data_address:
+        type: HttpData
+        base_url: "http://dataset-api-rec:30002/query"
+        proxy_path: false
+        proxy_query_params: true

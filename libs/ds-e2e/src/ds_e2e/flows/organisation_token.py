@@ -116,6 +116,7 @@ def _claims(token: str) -> dict[str, Any]:
         return {}
 
 
+# @verifies US-0004.4
 class OrganisationTokenFlow(BaseFlow):
     name = "organisation-token"
     description = (
@@ -335,10 +336,14 @@ class OrganisationTokenFlow(BaseFlow):
     def _check_management_port(self, result: FlowResult) -> None:
         urls = self.settings.edc_management_host_urls
         if not urls:
-            result.skip_step(
+            # A FAIL, not a skip: the default names all three EDCs, so an empty
+            # list is a deployment that switched the control off, and the
+            # host-JVM topology is detected below rather than configured.
+            result.fail_step(
                 "management port unreachable",
-                "E2E_EDC_MANAGEMENT_HOST_URLS is empty — set for `dev:*`, whose "
-                "EDCs are host JVMs. Not asserted in this run.",
+                "E2E_EDC_MANAGEMENT_HOST_URLS is empty, so no host address was "
+                "probed and nothing was asserted. Set it to the host addresses "
+                "where an EDC management API must not answer.",
             )
             return
         answered: dict[str, int] = {}

@@ -86,6 +86,7 @@ def _is_node_form(document: Any) -> bool:
     return False
 
 
+# @verifies US-0004.2
 class SemanticModelFlow(BaseFlow):
     name = "semantic-model"
     description = (

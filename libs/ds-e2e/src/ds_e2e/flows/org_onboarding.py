@@ -10,6 +10,8 @@ from ds_e2e.models import FlowResult
 log = logging.getLogger(__name__)
 
 
+# @verifies US-0006.1
+# @verifies US-0006.2
 class OrgOnboardingFlow(BaseFlow):
     """Block D §5.8 — organisation onboarding lifecycle.
 

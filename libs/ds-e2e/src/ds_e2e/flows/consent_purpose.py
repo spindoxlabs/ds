@@ -49,6 +49,7 @@ def _slug(iri: str) -> str:
     return iri.replace(":", "/").rstrip("/").rsplit("/", 1)[-1]
 
 
+# @verifies US-0001.1
 class ConsentPurposeFlow(BaseFlow):
     name = "consent-purpose"
     description = (

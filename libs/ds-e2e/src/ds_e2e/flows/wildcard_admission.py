@@ -68,6 +68,7 @@ OUTSIDER_DID = "did:web:outsider.dataspaces.localhost"
 EXPECTED_CAPACITY = "independent_controller"
 
 
+# @verifies US-0002.3
 class WildcardAdmissionFlow(BaseFlow):
     name = "wildcard-admission"
     description = (

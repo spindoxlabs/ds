@@ -28,6 +28,8 @@ REQUIRED_PROVENANCE_EVENTS = {
 }
 
 
+# @verifies US-0001.1
+# @verifies US-0003.1
 class SmokeFlow(BaseFlow):
     name = "smoke"
     description = (

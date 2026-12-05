@@ -19,10 +19,11 @@ does — each about what the agreement does **not** settle on its own:
 **Every target is a provider DID and an asset id** (`config.py`, "The consumer's
 organisation on the agreement path"). The provider's DSP address and the holder's
 credential service are read from the DID documents, so a target cannot name one
-participant and dial another. No governance file in this repository declares an
-organization-bound dataset or a `deny_all` layer, so the defaults are empty and a
-flow with nothing to target **skips, and says which setting it is missing** —
-declared before any check, never in place of one that failed.
+participant and dial another. The REC's governance declares all three targets
+(`datasets.gold.org_settlements`, `dso_settlements`, `withheld_settlements`), the
+real dataset-api's seed holds their rows, and `.env.local` names them. **A flow
+whose target is unset FAILS, naming every setting it lacks**: a deployment that
+runs these flows names their targets, and an unasserted rule is not a pass.
 
 **What the flows cannot see, and do not claim.** The provider's verdict
 (`organizations`, the reason it is empty) travels from the connector to the data
@@ -524,19 +525,25 @@ class _AgreementPathFlow(BaseFlow):
         )
         return True
 
-    def _skip_unless(self, result: FlowResult, **settings: Any) -> bool:
-        """Skip the flow, naming every setting it lacks; `True` when all are set."""
+    def _require(self, result: FlowResult, **settings: Any) -> bool:
+        """Fail the flow, naming every setting it lacks; `True` when all are set.
+
+        A FAIL, not a skip: the local stack seeds every target (`.env.local`),
+        so an unset one is a deployment that did not name what this flow
+        asserts on, and a rule nobody asserted must not read as covered.
+        """
         missing = [name for name, value in settings.items() if not value]
         if missing:
-            result.skip_step(
+            result.fail_step(
                 "configuration",
-                "this deployment names no target for the flow — not asserted in "
-                "this run. Missing: " + ", ".join(missing),
+                "this deployment names no target for the flow, so nothing was "
+                "asserted. Missing: " + ", ".join(missing),
             )
             return False
         return True
 
 
+# @verifies US-0004.5
 class OrganizationRowsFlow(_AgreementPathFlow):
     name = "organization-rows"
     description = (
@@ -553,12 +560,14 @@ class OrganizationRowsFlow(_AgreementPathFlow):
     def execute(self) -> FlowResult:
         s = self.settings
         result = FlowResult(flow_name=self.name)
-        if not self._skip_unless(
+        if not self._require(
             result,
             E2E_CONSUMER_ORGANIZATION_ID=s.consumer_organization_id,
             E2E_ORG_ROWS_PROVIDER_DID=s.org_rows_provider_did,
             E2E_ORG_ROWS_ASSET_ID=s.org_rows_asset_id,
             E2E_ORG_ROWS_COLUMN=s.org_rows_column,
+            E2E_ORG_MISMATCH_PROVIDER_DID=s.org_mismatch_provider_did,
+            E2E_ORG_MISMATCH_ASSET_ID=s.org_mismatch_asset_id,
         ):
             return result
         headers = self._authenticate(result)
@@ -578,40 +587,33 @@ class OrganizationRowsFlow(_AgreementPathFlow):
             )
             self._check_org_rows(result, exchange, "only its own organization's rows")
 
-        if not (s.org_mismatch_provider_did and s.org_mismatch_asset_id):
-            result.skip_step(
-                "an organization the layer does not admit gets no rows",
-                "E2E_ORG_MISMATCH_PROVIDER_DID / E2E_ORG_MISMATCH_ASSET_ID unset — "
-                "not asserted in this run",
-            )
-        else:
-            mismatch = self._exchange(
-                result,
-                headers,
-                s.org_mismatch_provider_did,
-                s.org_mismatch_asset_id,
-                "an organization the layer does not admit gets no rows",
-            )
-            if mismatch is not None:
-                status, body, rows = self._row_count(mismatch)
-                if status != 200 or rows != 0:
-                    result.fail_step(
-                        "an organization the layer does not admit gets no rows",
-                        "the dataset served rows to a consumer whose organization "
-                        "its organization layer does not admit, or did not answer",
-                        asset_id=mismatch.asset_id,
-                        status_code=status,
-                        rows=rows,
-                        body=body if rows is None else None,
-                    )
-                else:
-                    result.pass_step(
-                        "an organization the layer does not admit gets no rows",
-                        "a live agreement, an answered query, and zero rows: the "
-                        "agreement did not lift the organization layer",
-                        asset_id=mismatch.asset_id,
-                        data_plane=mismatch.endpoint,
-                    )
+        mismatch = self._exchange(
+            result,
+            headers,
+            s.org_mismatch_provider_did,
+            s.org_mismatch_asset_id,
+            "an organization the layer does not admit gets no rows",
+        )
+        if mismatch is not None:
+            status, body, rows = self._row_count(mismatch)
+            if status != 200 or rows != 0:
+                result.fail_step(
+                    "an organization the layer does not admit gets no rows",
+                    "the dataset served rows to a consumer whose organization "
+                    "its organization layer does not admit, or did not answer",
+                    asset_id=mismatch.asset_id,
+                    status_code=status,
+                    rows=rows,
+                    body=body if rows is None else None,
+                )
+            else:
+                result.pass_step(
+                    "an organization the layer does not admit gets no rows",
+                    "a live agreement, an answered query, and zero rows: the "
+                    "agreement did not lift the organization layer",
+                    asset_id=mismatch.asset_id,
+                    data_plane=mismatch.endpoint,
+                )
 
         for asset_id in self._assets():
             if asset_id:
@@ -619,6 +621,7 @@ class OrganizationRowsFlow(_AgreementPathFlow):
         return result
 
 
+# @verifies US-0005.5
 class LayerVerdictsFlow(_AgreementPathFlow):
     name = "layer-verdicts"
     description = (
@@ -634,7 +637,7 @@ class LayerVerdictsFlow(_AgreementPathFlow):
     def execute(self) -> FlowResult:
         s = self.settings
         result = FlowResult(flow_name=self.name)
-        if not self._skip_unless(
+        if not self._require(
             result,
             E2E_DENY_ALL_PROVIDER_DID=s.deny_all_provider_did,
             E2E_DENY_ALL_ASSET_ID=s.deny_all_asset_id,
@@ -714,6 +717,7 @@ class LayerVerdictsFlow(_AgreementPathFlow):
         return result
 
 
+# @verifies US-0006.4
 class OrganizationReissueFlow(_AgreementPathFlow):
     name = "organization-reissue"
     description = (
@@ -728,7 +732,7 @@ class OrganizationReissueFlow(_AgreementPathFlow):
     def execute(self) -> FlowResult:
         s = self.settings
         result = FlowResult(flow_name=self.name)
-        if not self._skip_unless(
+        if not self._require(
             result,
             E2E_IR_CLI_COMMAND=s.ir_cli_command,
             E2E_CONSUMER_ORGANIZATION_ALIAS=s.consumer_organization_alias,

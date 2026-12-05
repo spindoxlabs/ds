@@ -294,8 +294,9 @@ class E2ESettings(BaseSettings):
     dual_subject_id: str = "did:web:rec.dataspaces.localhost:users:dual-user"
     #: Host addresses where an EDC management API must **not** answer. EDC never
     #: checks a management token's audience, so an unpublished port is the
-    #: control (ADR-0014). Empty skips the check, and the flow says so — for
-    #: `dev:*`, whose EDCs are host JVMs and listen on the host by construction.
+    #: control (ADR-0014). Empty fails the check, naming this setting: nothing
+    #: would be probed. `dev:*`, whose EDCs are host JVMs and listen on the host
+    #: by construction, is detected by `organisation-token`, not configured here.
     e2e_edc_management_host_urls: str = Field(
         "http://172.17.0.1:19193,http://172.17.0.1:29193,http://172.17.0.1:39193",
         validation_alias="E2E_EDC_MANAGEMENT_HOST_URLS",
@@ -520,10 +521,15 @@ class E2ESettings(BaseSettings):
     # id**, and the provider's DSP address is read from that DID's document, so a
     # target cannot name one participant and dial another.
     #
-    # **Empty by default, and a flow with an empty target skips that check and
-    # says so.** No governance file in this repository declares an
-    # organization-bound dataset or a `deny_all` layer, so there is no default
-    # that could pass here; a deployment that has one names it.
+    # **Empty by default here, set in `.env.local`, and an empty target FAILS
+    # the flow, naming the setting.** Skip is not an outcome: the local stack
+    # seeds every target — the REC's governance declares the three datasets
+    # (`datasets.gold.org_settlements`, `dso_settlements`,
+    # `withheld_settlements`) and `services/dataset-api-mock/fixtures/seed.sh`
+    # loads their rows into the real dataset-api — so a run that names none is
+    # a deployment that did not say what these flows assert on. The defaults
+    # stay empty in code because the values are a deployment's (its provider,
+    # its asset ids, its trust anchor's container), not the harness's.
 
     #: The `organizationId` the consumer presents in its OrganizationCredential —
     #: the only value an organization-bound dataset may serve it rows of.
@@ -564,8 +570,8 @@ class E2ESettings(BaseSettings):
     deny_all_asset_id: str = Field("", validation_alias="E2E_DENY_ALL_ASSET_ID")
     #: How to run the trust anchor's `ir-cli`, as an argv prefix split on
     #: whitespace — `docker exec -i <anchor container> ir-cli`, or `ir-cli` where
-    #: the harness runs beside it. Empty: `organization-reissue` skips, since the
-    #: reissue is an operator's command and has no HTTP route.
+    #: the harness runs beside it. Needed because the reissue is an operator's
+    #: command and has no HTTP route; empty fails `organization-reissue`.
     ir_cli_command: str = Field("", validation_alias="E2E_IR_CLI_COMMAND")
 
     # Timeouts

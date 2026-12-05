@@ -41,6 +41,7 @@ from ds_e2e.models import FlowResult
 log = logging.getLogger(__name__)
 
 
+# @verifies US-0007.3
 class LineageFlow(BaseFlow):
     name = "lineage"
     description = (

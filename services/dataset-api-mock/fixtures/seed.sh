@@ -100,7 +100,7 @@ TOKEN=$(curl -sf -X POST "$KEYCLOAK/realms/dataspaces/protocol/openid-connect/to
   -d "grant_type=client_credentials&client_id=svc-ds-e2e&client_secret=svc-ds-e2e" |
   python3 -c "import json,sys; print(json.load(sys.stdin)['access_token'])")
 
-echo "→ physical table"
+echo "→ physical tables"
 # `ds-e2e-METER-9999` belongs to nobody: the negative control. A run that
 # returns it has lost the row filter, and that must fail loudly rather than look
 # like a bigger result set.
@@ -118,6 +118,27 @@ INSERT INTO ds_e2e.meters_15m VALUES
   ('2026-05-11T08:00:00Z','ds-e2e-METER-0002',0.55),
   ('2026-05-11T08:15:00Z','ds-e2e-METER-0002',0.51),
   ('2026-05-11T08:00:00Z','ds-e2e-METER-9999',9.99);
+
+-- The three organization-layer datasets (`governance-rec/governance.yaml`).
+-- Rows of three organizations, keyed by owner id: `consumer-org` is the dev
+-- consumer (two rows, `E2E_ORG_ROWS_EXPECTED` in `.env.local`), the others are
+-- there so that serving the consumer every row, or none, is observable.
+CREATE TABLE IF NOT EXISTS ds_e2e.org_settlements (
+  period date NOT NULL,
+  organization_id text NOT NULL,
+  amount_eur double precision NOT NULL
+);
+CREATE TABLE IF NOT EXISTS ds_e2e.dso_settlements (LIKE ds_e2e.org_settlements);
+CREATE TABLE IF NOT EXISTS ds_e2e.withheld_settlements (LIKE ds_e2e.org_settlements);
+TRUNCATE ds_e2e.org_settlements, ds_e2e.dso_settlements, ds_e2e.withheld_settlements;
+INSERT INTO ds_e2e.org_settlements VALUES
+  ('2026-04-01','consumer-org',120.50),
+  ('2026-05-01','consumer-org',98.25),
+  ('2026-04-01','example-org',310.00),
+  ('2026-05-01','example-org',295.75),
+  ('2026-04-01','partner-org',42.10);
+INSERT INTO ds_e2e.dso_settlements SELECT * FROM ds_e2e.org_settlements;
+INSERT INTO ds_e2e.withheld_settlements SELECT * FROM ds_e2e.org_settlements;
 SQL
 
 echo "→ catalogue"

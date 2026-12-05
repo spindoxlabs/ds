@@ -9,6 +9,7 @@ from ds_e2e.models import FlowResult
 log = logging.getLogger(__name__)
 
 
+# @verifies US-0001.4
 class UC1Flow(BaseFlow):
     """GP-1 / UC-1: delegated consent with subject-pool validation."""
 

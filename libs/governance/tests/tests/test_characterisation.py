@@ -293,8 +293,10 @@ def test_the_snapshot_covers_every_dataset_key():
     # `a-collector-registers-consent-at-the-holder`), plus the REC's
     # recipient-restricted pair — `datasets.gold.flex_forecast` and
     # `datasets.gold.grid_forecast`, one the dev consumer is a recipient of and
-    # one it is not (`the-owner-scope-is-a-string-nobody-grants`).
-    assert sum(len(keys) for keys in snapshot.values()) == 41, (
+    # one it is not (`the-owner-scope-is-a-string-nobody-grants`). 44 since
+    # 2026-12-05: the REC's three organization-layer datasets, the targets of
+    # the `organization-rows`, `layer-verdicts` and `organization-reissue` flows.
+    assert sum(len(keys) for keys in snapshot.values()) == 44, (
         "the corpus changed size — confirm that is deliberate before refreshing"
     )
 

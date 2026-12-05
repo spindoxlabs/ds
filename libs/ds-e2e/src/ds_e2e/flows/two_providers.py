@@ -38,6 +38,8 @@ FINAL_NEGOTIATION_STATES = {"FINALIZED", "VERIFIED", "AGREED"}
 FINAL_TRANSFER_STATES = {"STARTED"}
 
 
+# @verifies US-0004.1
+# @verifies US-0005.3
 class TwoProvidersFlow(BaseFlow):
     name = "two-providers"
     description = (

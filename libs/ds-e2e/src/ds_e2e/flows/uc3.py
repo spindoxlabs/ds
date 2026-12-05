@@ -8,6 +8,7 @@ from ds_e2e.models import FlowResult
 log = logging.getLogger(__name__)
 
 
+# @verifies US-0004.3
 class UC3Flow(BaseFlow):
     """GP-3 / UC-4: open/external data — no membership constraint."""
 

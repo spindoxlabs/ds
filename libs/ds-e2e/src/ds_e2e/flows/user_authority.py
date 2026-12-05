@@ -54,6 +54,7 @@ log = logging.getLogger(__name__)
 _REFUSED = (401, 403)
 
 
+# @verifies US-0001.6
 class UserAuthorityFlow(BaseFlow):
     name = "user-authority"
     description = (

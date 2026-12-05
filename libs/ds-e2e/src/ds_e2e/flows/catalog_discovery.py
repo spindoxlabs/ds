@@ -48,6 +48,7 @@ CRAWL_WAIT_MARGIN_S = 60
 CRAWL_POLL_S = 5.0
 
 
+# @verifies US-0004.1
 class CatalogDiscoveryFlow(BaseFlow):
     name = "catalog-discovery"
     description = (

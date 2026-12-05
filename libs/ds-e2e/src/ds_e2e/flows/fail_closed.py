@@ -274,6 +274,7 @@ def _names_the_pdp(detail: str) -> bool:
     )
 
 
+# @verifies US-0007.4
 class FailClosedFlow(BaseFlow):
     name = "fail-closed"
     description = (

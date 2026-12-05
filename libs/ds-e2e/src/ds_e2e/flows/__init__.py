@@ -117,10 +117,10 @@ FLOW_REGISTRY: dict[str, type[BaseFlow]] = {
     "holder-keys": HolderKeysFlow,
     # The consumer's organisation on the agreement path (`X-17`/`X-18`, `X-19`,
     # `P-30`/`P-31`). Each revokes its own requests on the way in and out, and
-    # each skips, saying which setting is missing, where the deployment names
-    # no organization-bound or `deny_all` target — this repository's fixtures
-    # declare neither. `organization-reissue` last of the three: it retires the
-    # consumer's credential the other two negotiate on.
+    # each FAILS, naming the missing settings, where the deployment names no
+    # target — the REC's governance and the real plane's seed declare all
+    # three, and `.env.local` names them. `organization-reissue` last of the
+    # three: it retires the consumer's credential the other two negotiate on.
     "organization-rows": OrganizationRowsFlow,
     "layer-verdicts": LayerVerdictsFlow,
     "organization-reissue": OrganizationReissueFlow,

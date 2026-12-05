@@ -1,4 +1,4 @@
-"""The pure halves of the organization-layer flows, and their skip contract."""
+"""The pure halves of the organization-layer flows, and their no-skip contract."""
 
 from __future__ import annotations
 
@@ -7,6 +7,8 @@ import gzip
 import json
 from typing import Any
 from unittest.mock import MagicMock
+
+import pytest
 
 from ds_e2e.config import E2ESettings
 from ds_e2e.flows.organization_layer import (
@@ -112,15 +114,99 @@ def test_an_undelivered_reissue_is_not_read_as_delivered() -> None:
     assert parsed["errors"]
 
 
-def test_each_flow_skips_by_name_with_no_target() -> None:
-    """No target configured: a SKIP naming the settings, and nothing called."""
+def test_each_flow_fails_by_name_with_no_target() -> None:
+    """No target configured: a FAIL naming the settings, and nothing called.
+
+    Skip is not an outcome (the local stack seeds every target): a deployment
+    that names none has asserted nothing, and must not read as covered.
+    """
     settings = E2ESettings()
     for flow_cls in (OrganizationRowsFlow, LayerVerdictsFlow, OrganizationReissueFlow):
         http = MagicMock()
         result = flow_cls(settings, http).execute()
-        assert result.skipped, flow_cls.name
+        assert result.failed, flow_cls.name
+        assert not result.skipped, flow_cls.name
+        assert result.status == "FAIL", flow_cls.name
         (step,) = result.steps
+        assert step.name == "configuration"
         assert "Missing:" in step.detail
         assert "E2E_" in step.detail
         http.raw.assert_not_called()
         http.bearer_headers_for.assert_not_called()
+
+
+_TARGETS = {
+    "consumer_organization_id": "example-org",
+    "consumer_organization_alias": "example-org",
+    "org_rows_provider_did": "did:web:provider.example.org",
+    "org_rows_asset_id": "datasets.gold.rows",
+    "org_rows_column": "organization_id",
+    "org_mismatch_provider_did": "did:web:provider.example.org",
+    "org_mismatch_asset_id": "datasets.gold.mismatch",
+    "deny_all_provider_did": "did:web:provider.example.org",
+    "deny_all_asset_id": "datasets.gold.denied",
+    "ir_cli_command": "ir-cli",
+}
+
+#: Which settings each flow requires, by environment variable.
+_REQUIRED = {
+    OrganizationRowsFlow: {
+        "consumer_organization_id": "E2E_CONSUMER_ORGANIZATION_ID",
+        "org_rows_provider_did": "E2E_ORG_ROWS_PROVIDER_DID",
+        "org_rows_asset_id": "E2E_ORG_ROWS_ASSET_ID",
+        "org_rows_column": "E2E_ORG_ROWS_COLUMN",
+        "org_mismatch_provider_did": "E2E_ORG_MISMATCH_PROVIDER_DID",
+        "org_mismatch_asset_id": "E2E_ORG_MISMATCH_ASSET_ID",
+    },
+    LayerVerdictsFlow: {
+        "deny_all_provider_did": "E2E_DENY_ALL_PROVIDER_DID",
+        "deny_all_asset_id": "E2E_DENY_ALL_ASSET_ID",
+        "org_rows_provider_did": "E2E_ORG_ROWS_PROVIDER_DID",
+        "org_rows_asset_id": "E2E_ORG_ROWS_ASSET_ID",
+    },
+    OrganizationReissueFlow: {
+        "ir_cli_command": "E2E_IR_CLI_COMMAND",
+        "consumer_organization_alias": "E2E_CONSUMER_ORGANIZATION_ALIAS",
+        "consumer_organization_id": "E2E_CONSUMER_ORGANIZATION_ID",
+        "org_rows_provider_did": "E2E_ORG_ROWS_PROVIDER_DID",
+        "org_rows_asset_id": "E2E_ORG_ROWS_ASSET_ID",
+        "org_rows_column": "E2E_ORG_ROWS_COLUMN",
+    },
+}
+
+
+@pytest.mark.parametrize(
+    ("flow_cls", "field", "variable"),
+    [
+        (flow_cls, field, variable)
+        for flow_cls, required in _REQUIRED.items()
+        for field, variable in required.items()
+    ],
+    ids=lambda v: v if isinstance(v, str) else getattr(v, "name", str(v)),
+)
+def test_one_missing_setting_fails_the_flow_and_is_named(
+    flow_cls: type, field: str, variable: str
+) -> None:
+    """Every other target set, this one empty: FAIL, naming exactly it.
+
+    The mismatch target included: it used to skip its own step while the rest
+    of `organization-rows` ran, so half the flow could go unasserted in a run
+    that reported the flow as passing.
+    """
+    settings = E2ESettings().model_copy(update={**_TARGETS, field: ""})
+    http = MagicMock()
+    result = flow_cls(settings, http).execute()
+    assert result.status == "FAIL"
+    (step,) = result.steps
+    assert step.status == "FAIL"
+    assert step.detail.endswith("Missing: " + variable)
+    http.raw.assert_not_called()
+
+
+def test_no_flow_here_records_a_skip() -> None:
+    """The organization-layer flows have no skip path left at all."""
+    import inspect
+
+    from ds_e2e.flows import organization_layer
+
+    assert "skip_step" not in inspect.getsource(organization_layer)

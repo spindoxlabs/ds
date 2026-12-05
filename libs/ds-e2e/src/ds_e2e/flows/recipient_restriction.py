@@ -79,6 +79,7 @@ FINAL_NEGOTIATION_STATES = {"FINALIZED", "VERIFIED", "AGREED"}
 REFUSED_STATES = {"TERMINATED", "TERMINATING"}
 
 
+# @verifies US-0003.3
 class RecipientRestrictionFlow(BaseFlow):
     name = "recipient-restriction"
     description = (

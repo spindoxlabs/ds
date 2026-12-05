@@ -83,6 +83,7 @@ def decode_encoded_list(encoded: str) -> bytes:
     return base64.b64decode(encoded)
 
 
+# @verifies US-0006.3
 class DcpTrustFlow(BaseFlow):
     name = "dcp-trust"
     description = (
@@ -546,10 +547,14 @@ class DcpTrustFlow(BaseFlow):
             )
             return
 
-        result.pass_step(
+        # No token means STS issuance already failed above. The refusals held,
+        # but the binding half was not asserted, and a PASS here would say it
+        # was: a FAIL naming what is missing, never a pass with a footnote.
+        result.fail_step(
             "presentation binding",
-            "absent, malformed and forged DCP tokens are all refused "
-            "(cross-DID probe skipped — no issued token available)",
+            "absent, malformed and forged DCP tokens are all refused, but the "
+            "cross-DID probe was not run: the STS issued no token (see STS "
+            "issuance)",
             probes=len(cases),
         )
 
@@ -576,10 +581,16 @@ class DcpTrustFlow(BaseFlow):
             headers={"Accept": "*/*"},
         )
         if status == 404:
-            result.pass_step(
+            # A FAIL, not a pass reading "skipped": every credential the anchor
+            # issues points at this list, so a stack without it cannot revoke,
+            # and a wrong E2E_STATUS_LIST_ID must not read as covered.
+            result.fail_step(
                 "status list",
-                f"skipped — no status list '{s.status_list_id}' published in this "
-                "environment",
+                f"no status list '{s.status_list_id}' is published, so revocation "
+                "was not asserted. Set E2E_STATUS_LIST_ID to the list the trust "
+                "anchor publishes.",
+                status_code=status,
+                list_id=s.status_list_id,
             )
             return
         if status != 200 or not body:

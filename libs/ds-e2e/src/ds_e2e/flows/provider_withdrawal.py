@@ -58,6 +58,7 @@ log = logging.getLogger(__name__)
 PROVENANCE_WAIT_S = 15.0
 
 
+# @verifies US-0005.1
 class ProviderWithdrawalFlow(BaseFlow):
     name = "provider-withdrawal"
     description = (

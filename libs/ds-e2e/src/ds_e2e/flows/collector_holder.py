@@ -88,6 +88,9 @@ DUAL_EMAIL = "dual@example.test"
 DUAL_PASSWORD = "dual"
 
 
+# @verifies US-0001.5
+# @verifies US-0002.2
+# @verifies US-0002.4
 class CollectorHolderFlow(BaseFlow):
     name = "collector-holder"
     description = (

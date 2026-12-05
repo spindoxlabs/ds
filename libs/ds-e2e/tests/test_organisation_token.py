@@ -218,14 +218,18 @@ def test_any_answer_from_a_management_port_fails(settings, status, monkeypatch):
     assert step.status == "FAIL"
 
 
-def test_no_probe_urls_is_a_declared_skip(monkeypatch):
+def test_no_probe_urls_is_a_failure_naming_the_setting(monkeypatch):
+    """Missing configuration is a FAIL, never a skip: nothing was probed."""
     monkeypatch.setenv("E2E_EDC_MANAGEMENT_HOST_URLS", "")
     settings = E2ESettings(_env_file=None)
     http = MagicMock(spec=HttpClient)
     result = FlowResult(flow_name="organisation-token")
     _flow(settings, http)._check_management_port(result)
 
-    assert _step(result, "management port unreachable").status == "SKIP"
+    step = _step(result, "management port unreachable")
+    assert step.status == "FAIL"
+    assert "E2E_EDC_MANAGEMENT_HOST_URLS" in step.detail
+    assert result.status == "FAIL"
     http.raw.assert_not_called()
 
 

@@ -39,6 +39,7 @@ from ds_e2e.models import FlowResult
 log = logging.getLogger(__name__)
 
 
+# @verifies US-0001.2
 class ConsentRequestFlow(BaseFlow):
     name = "consent-request"
     description = (
