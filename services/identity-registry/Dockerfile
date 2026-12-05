@@ -1,11 +1,20 @@
 # ---- Builder ----
 FROM python:3.12-slim AS builder
 WORKDIR /build
-COPY --from=ghcr.io/astral-sh/uv:latest /uv /usr/local/bin/uv
+COPY --from=ghcr.io/astral-sh/uv:0.9.21 /uv /usr/local/bin/uv
 
 # Shared libraries first, installed BY PATH so they land non-editable: the
 # runtime stage carries only /opt/venv, and an editable install leaves a .pth
 # pointing at a /build that no longer exists there.
+# Every version comes from this unit's uv.lock, the one its tests ran against,
+# as `services/dataset-api-mock/Dockerfile` explains: `uv export --frozen` reads
+# the lock without resolving, `--no-emit-local` leaves the ds libs to the path
+# installs below, and `-c` holds their own dependencies to the same pins.
+# Resolving `pyproject.toml` here instead took whatever was newest on build day.
+COPY services/identity-registry/pyproject.toml services/identity-registry/uv.lock /build/svc/
+RUN cd /build/svc && \
+    uv export --frozen --no-dev --no-emit-project --no-emit-local --no-hashes \
+      -o /build/requirements.lock.txt
 COPY libs/ds-auth/ /build/ds-auth/
 COPY libs/ds-obs/ /build/ds-obs/
 # `ds-governance` joined this list when the owner registry started resolving
@@ -18,20 +27,19 @@ COPY libs/ds-obs/ /build/ds-obs/
 COPY libs/governance/ /build/governance/
 RUN uv venv /opt/venv && \
     uv pip install --python /opt/venv/bin/python \
+        -r /build/requirements.lock.txt -c /build/requirements.lock.txt \
         /build/ds-auth '/build/ds-obs[tracing]' /build/governance
 
 COPY services/identity-registry/pyproject.toml ./
 COPY services/identity-registry/src/ src/
 
-# The project and its declared dependencies, from pyproject.toml and nowhere
-# else. --no-sources makes uv treat ds-auth, ds-obs and ds-governance as plain
-# requirements instead of following [tool.uv.sources] to ../../libs; the install
-# above satisfies them, and without it uv reinstalls them editable and breaks the
-# runtime stage.
-#
-# The corollary is the trap above: a path dependency added to pyproject.toml and
-# not to the COPY list resolves everywhere except here.
-RUN uv pip install --python /opt/venv/bin/python --no-sources .
+# The project itself, with `--no-deps`: its dependencies are the lock's, installed
+# above. --no-sources keeps uv from following [tool.uv.sources] to ../../libs and
+# reinstalling them editable, which breaks the runtime stage. `uv pip check` then
+# fails the build on anything the project declares and the image lacks — such as
+# a path dependency added to pyproject.toml and not to the COPY list above.
+RUN uv pip install --python /opt/venv/bin/python --no-sources --no-deps . && \
+    uv pip check --python /opt/venv/bin/python
 
 # ---- Runtime ----
 FROM python:3.12-slim AS runtime

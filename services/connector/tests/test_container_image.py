@@ -50,12 +50,18 @@ def test_there_is_no_fallback_install_list():
     a package, because the invariant is now structural: if the install cannot be
     satisfied, `docker build` must stop.
     """
+    # Since the image installs from `uv.lock` (`uv export --frozen`, then
+    # `-r`/`-c` on the export; `libs/ds-e2e/tests/test_every_image_installs_its_lock.py`),
+    # the install lines name the exported lock, not `pyproject.toml`. The
+    # invariant is unchanged: no install line may fall back.
     install = [
         line
         for line in DOCKERFILE.splitlines()
-        if "pyproject.toml" in line and "uv pip install" in line
+        if "uv pip install" in line or "uv export" in line or "requirements.lock.txt" in line
     ]
-    assert install, "no pyproject-driven install in the Dockerfile"
+    assert any("uv export --frozen" in line for line in install), (
+        "no lock-driven install in the Dockerfile"
+    )
     for line in install:
         assert "||" not in line, (
             "a fallback install list has come back. A dependency the image lacks "

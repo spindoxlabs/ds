@@ -2,7 +2,7 @@
 FROM python:3.12-slim AS builder
 WORKDIR /build
 
-COPY --from=ghcr.io/astral-sh/uv:latest /uv /usr/local/bin/uv
+COPY --from=ghcr.io/astral-sh/uv:0.9.21 /uv /usr/local/bin/uv
 
 # Shared libraries (local path deps) — ds_auth.ServiceTokenProvider, and
 # ds.governance for the `/internal/dataplane/authorize` decision shape.

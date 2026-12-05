@@ -60,6 +60,22 @@ version_variables = [
   "helm/charts/ds-edc/Chart.yaml:appVersion",
 ]
 
+# ── Every unit's lock follows the version it was just stamped with ─────────────
+#
+# Each unit's `uv.lock` records the unit's own version, and the version of every
+# ds lib it depends on by path. Stamping `version_toml` without re-locking left
+# every lock one release behind: `uv run` rewrote it on the next machine (a dirty
+# tree nobody changed) and `--locked` refused it. Re-locked here, after the stamp
+# and before the release commit, and staged so that commit carries them. Plain
+# `uv lock`, not `--upgrade`: a release moves ds's own versions and nothing else.
+build_command = """
+set -e
+for lock in libs/*/uv.lock services/*/uv.lock; do
+  (cd "$(dirname "$lock")" && uv lock)
+  git add "$lock"
+done
+"""
+
 # ── Sub-tables — nothing bare may follow ──────────────────────────────────────
 
 [semantic_release.branches.main]

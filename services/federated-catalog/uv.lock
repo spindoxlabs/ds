@@ -372,7 +372,7 @@ wheels = [
 
 [[package]]
 name = "ds-auth"
-version = "0.5.0"
+version = "0.7.0"
 source = { editable = "../../libs/ds-auth" }
 dependencies = [
     { name = "cryptography" },
@@ -404,7 +404,7 @@ provides-extras = ["dev"]
 
 [[package]]
 name = "ds-federated-catalog"
-version = "0.5.0"
+version = "0.7.0"
 source = { editable = "." }
 dependencies = [
     { name = "ds-auth" },
@@ -462,7 +462,7 @@ dev = [{ name = "debugpy", specifier = ">=1.8.21" }]
 
 [[package]]
 name = "ds-governance"
-version = "0.5.0"
+version = "0.7.0"
 source = { editable = "../../libs/governance" }
 dependencies = [
     { name = "celine-utils" },

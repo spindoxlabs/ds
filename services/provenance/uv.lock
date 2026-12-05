@@ -371,7 +371,7 @@ wheels = [
 
 [[package]]
 name = "ds-auth"
-version = "0.1.0"
+version = "0.7.0"
 source = { editable = "../../libs/ds-auth" }
 dependencies = [
     { name = "cryptography" },
@@ -436,7 +436,7 @@ provides-extras = ["fastapi", "tracing", "dev"]
 
 [[package]]
 name = "ds-provenance"
-version = "0.1.0"
+version = "0.7.0"
 source = { editable = "." }
 dependencies = [
     { name = "aiosqlite" },

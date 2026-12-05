@@ -5,28 +5,30 @@
 FROM python:3.12-slim AS builder
 WORKDIR /build
 
-COPY --from=ghcr.io/astral-sh/uv:latest /uv /usr/local/bin/uv
+COPY --from=ghcr.io/astral-sh/uv:0.9.21 /uv /usr/local/bin/uv
 
 # Shared libraries first, installed BY PATH so they land non-editable: the
 # runtime stage carries only /opt/venv, and an editable install leaves a .pth
 # pointing at a /build that no longer exists there.
+# Every version comes from this unit's uv.lock, the one its tests ran against,
+# as `services/dataset-api-mock/Dockerfile` explains: `uv export --frozen` reads
+# the lock without resolving, `--no-emit-local` leaves the ds libs to the path
+# installs below, and `-c` holds their own dependencies to the same pins.
+# Resolving `pyproject.toml` here instead took whatever was newest on build day.
+COPY services/connector/pyproject.toml services/connector/uv.lock /build/svc/
+RUN cd /build/svc && \
+    uv export --frozen --no-dev --no-emit-project --no-emit-local --no-hashes \
+      -o /build/requirements.lock.txt
 COPY libs/governance/ /build/governance/
 COPY libs/ds-auth/ /build/ds-auth/
 COPY libs/ds-edc/ /build/ds-edc/
 COPY libs/ds-obs/ /build/ds-obs/
 RUN uv venv /opt/venv && \
     uv pip install --python /opt/venv/bin/python \
-      /build/governance /build/ds-auth /build/ds-edc '/build/ds-obs[tracing]'
+      -r /build/requirements.lock.txt -c /build/requirements.lock.txt \
+      /build/governance /build/ds-auth /build/ds-edc '/build/ds-obs[tracing]' && \
+    uv pip check --python /opt/venv/bin/python
 
-# Everything else comes from pyproject.toml and from nowhere else. There is no
-# fallback list: a dependency this service declares but the image lacks must
-# fail the build, not fail at import in a container that looked like it built.
-#
-# --no-sources makes uv treat the ds-* entries as plain requirements instead of
-# following [tool.uv.sources] to ../../libs — the installs above already satisfy
-# them, and without it uv reinstalls them editable and breaks the runtime stage.
-COPY services/connector/pyproject.toml /build/
-RUN uv pip install --python /opt/venv/bin/python --no-sources -r /build/pyproject.toml
 
 # ── Runtime ───────────────────────────────────────────────────────────────────
 FROM python:3.12-slim AS runtime

@@ -2,23 +2,28 @@
 FROM python:3.12-slim AS builder
 WORKDIR /build
 
-COPY --from=ghcr.io/astral-sh/uv:latest /uv /usr/local/bin/uv
+COPY --from=ghcr.io/astral-sh/uv:0.9.21 /uv /usr/local/bin/uv
 
 # Shared libraries first, installed BY PATH so they land non-editable: the
 # runtime stage carries only /opt/venv, and an editable install leaves a .pth
 # pointing at a /build that no longer exists there.
+# Every version comes from this unit's uv.lock, the one its tests ran against,
+# as `services/dataset-api-mock/Dockerfile` explains: `uv export --frozen` reads
+# the lock without resolving, `--no-emit-local` leaves the ds libs to the path
+# installs below, and `-c` holds their own dependencies to the same pins.
+# Resolving `pyproject.toml` here instead took whatever was newest on build day.
+COPY services/provenance/pyproject.toml services/provenance/uv.lock /build/svc/
+RUN cd /build/svc && \
+    uv export --frozen --no-dev --no-emit-project --no-emit-local --no-hashes \
+      -o /build/requirements.lock.txt
 COPY libs/ds-auth/ /build/ds-auth/
 COPY libs/ds-obs/ /build/ds-obs/
 RUN uv venv /opt/venv && \
-    uv pip install --python /opt/venv/bin/python /build/ds-auth '/build/ds-obs[tracing]'
+    uv pip install --python /opt/venv/bin/python \
+      -r /build/requirements.lock.txt -c /build/requirements.lock.txt \
+      /build/ds-auth '/build/ds-obs[tracing]' && \
+    uv pip check --python /opt/venv/bin/python
 
-# Everything else comes from pyproject.toml and from nowhere else — no
-# hand-maintained package list that can silently drift from what the service
-# declares. --no-sources makes uv treat ds-auth as a plain requirement instead
-# of following [tool.uv.sources] to ../../libs; the install above satisfies it,
-# and without it uv reinstalls it editable and breaks the runtime stage.
-COPY services/provenance/pyproject.toml ./
-RUN uv pip install --python /opt/venv/bin/python --no-sources -r /build/pyproject.toml
 
 FROM python:3.12-slim AS runtime
 LABEL org.opencontainers.image.description="ds-provenance — W3C PROV-O audit service"
