@@ -2,7 +2,7 @@
 # Build command: docker build -f services/connector/Dockerfile .
 
 # ── Builder ───────────────────────────────────────────────────────────────────
-FROM python:3.12-slim AS builder
+FROM python:3.15-slim AS builder
 WORKDIR /build
 
 COPY --from=ghcr.io/astral-sh/uv:0.9.21 /uv /usr/local/bin/uv
@@ -31,7 +31,7 @@ RUN uv venv /opt/venv && \
 
 
 # ── Runtime ───────────────────────────────────────────────────────────────────
-FROM python:3.12-slim AS runtime
+FROM python:3.15-slim AS runtime
 LABEL org.opencontainers.image.source="https://github.com/spindoxlabs/ds" \
       org.opencontainers.image.description="ds-connector — EDC orchestration and consent service"
 
