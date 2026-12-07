@@ -1,5 +1,5 @@
 # Build context: repo root
-FROM python:3.12-slim AS builder
+FROM python:3.15-slim AS builder
 WORKDIR /build
 
 COPY --from=ghcr.io/astral-sh/uv:0.9.21 /uv /usr/local/bin/uv
@@ -36,7 +36,7 @@ COPY services/federated-catalog/README.md /build/
 RUN uv pip install --python /opt/venv/bin/python --no-sources --no-deps /build && \
     uv pip check --python /opt/venv/bin/python
 
-FROM python:3.12-slim AS runtime
+FROM python:3.15-slim AS runtime
 LABEL org.opencontainers.image.description="ds-federated-catalog — DCAT-AP federated catalog crawler"
 
 WORKDIR /app
