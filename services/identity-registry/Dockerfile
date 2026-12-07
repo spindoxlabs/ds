@@ -1,5 +1,5 @@
 # ---- Builder ----
-FROM python:3.12-slim AS builder
+FROM python:3.15-slim AS builder
 WORKDIR /build
 COPY --from=ghcr.io/astral-sh/uv:0.9.21 /uv /usr/local/bin/uv
 
@@ -42,7 +42,7 @@ RUN uv pip install --python /opt/venv/bin/python --no-sources --no-deps . && \
     uv pip check --python /opt/venv/bin/python
 
 # ---- Runtime ----
-FROM python:3.12-slim AS runtime
+FROM python:3.15-slim AS runtime
 LABEL org.opencontainers.image.description="ds-identity-registry — DID lifecycle, VC issuance, participant registry"
 
 WORKDIR /app
