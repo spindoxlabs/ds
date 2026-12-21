@@ -22,7 +22,7 @@ host: ""
 image:
   registry: quay.io
   repository: oauth2-proxy/oauth2-proxy
-  tag: v7.11.0
+  tag: v7.15.6
   digest: ""
   pullPolicy: IfNotPresent
 

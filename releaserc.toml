@@ -49,7 +49,7 @@ version_toml = [
 ]
 
 # `appVersion` only. ds-oauth2-proxy is absent on purpose: its appVersion is
-# upstream's 7.11.0, not ours.
+# upstream's 7.15.6, not ours.
 version_variables = [
   "services/portal/package.json:version",
   "helm/charts/ds-connector/Chart.yaml:appVersion",

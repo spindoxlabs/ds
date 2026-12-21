@@ -10,7 +10,7 @@ description: |
   as an Ingress `auth-url` target and on the `/oauth2` path of the portal host.
 type: application
 version: 0.1.0
-appVersion: "7.11.0"
+appVersion: "7.15.6"
 dependencies:
   - name: ds-common
     version: 0.1.0

@@ -26,7 +26,7 @@ DS_MK_CA_DIR=${DS_MK_CA_DIR:-$MK_HERE/.certs}        # ca.crt + ca.key
 DS_MK_ISSUER=${DS_MK_ISSUER:-ds-minikube-ca}
 DS_MK_IMAGE_TAG=${DS_MK_IMAGE_TAG:-minikube}
 DS_IMAGES=(connector identity-registry provenance portal edc-connector dataset-api-mock)
-OAUTH2_PROXY_IMAGE=quay.io/oauth2-proxy/oauth2-proxy:v7.11.0
+OAUTH2_PROXY_IMAGE=quay.io/oauth2-proxy/oauth2-proxy:v7.15.6
 
 # ── The releases and the stand-in platform (standalone.sh, gates.sh) ───────────
 DS_MK_PLATFORM_NS=${DS_MK_PLATFORM_NS:-ds-platform}

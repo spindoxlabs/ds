@@ -538,7 +538,7 @@ services:
   # compose network, which keeps host 4180 free for another stack's proxy and
   # means the only way in is through Caddy.
   oauth2-proxy:
-    # **`-alpine`, not the default tag** (`O2P-02`). Same v7.11.0 binary; the
+    # **`-alpine`, not the default tag** (`O2P-02`). Same v7.15.6 binary; the
     # default image is distroless, with no shell and no HTTP client, so a compose
     # healthcheck cannot be expressed against it at all. The alpine variant ships
     # `wget`, which is the whole reason for the variant here.
@@ -546,7 +546,7 @@ services:
     # In Kubernetes this does not arise: `helm/charts/ds-oauth2-proxy` probes
     # `/ping` with `httpGet` from the kubelet, so the chart keeps the distroless
     # image and is unaffected by this line.
-    image: quay.io/oauth2-proxy/oauth2-proxy:v7.11.0-alpine
+    image: quay.io/oauth2-proxy/oauth2-proxy:v7.15.6-alpine
     restart: unless-stopped
     command: ["--config=/etc/oauth2-proxy/oauth2-proxy.cfg"]
     # This process fetches the realm's discovery document at startup and serves

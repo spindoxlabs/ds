@@ -36,7 +36,7 @@ takes `0.3.1` to `0.4.0`, not to `1.0.0`.
 
 Chart `version:` — chart packaging is pinned by each `Chart.lock` and its vendored
 `ds-common-0.1.0.tgz`. Only `appVersion` moves, and that is what `ds.image` resolves the image
-tag from. `ds-oauth2-proxy`'s `appVersion` is upstream's `7.11.0` and is left alone.
+tag from. `ds-oauth2-proxy`'s `appVersion` is upstream's `7.15.6` and is left alone.
 
 ## What CI does with the tag
 
