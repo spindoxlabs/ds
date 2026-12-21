@@ -57,6 +57,15 @@ auth:
   # expands into per-owner authority. Drop it and a participant-scoped seat
   # grants nothing, and the failure looks like a missing group.
   scope: openid email profile organization:*
+  # The only token signing algorithms accepted, on the login and on bearer tokens
+  # (`oidc_enabled_signing_algs`). Keycloak signs with RS256 by default.
+  signingAlgs: [RS256]
+
+# The direct callers allowed to set X-Forwarded-* (`trusted_proxy_ips`): the ingress
+# controller's pods, e.g. the cluster's pod CIDR. Empty: every caller is trusted, and
+# oauth2-proxy warns at start. Unset here, `global.trustedProxyIps` (one value for every
+# participant's proxy in a cluster).
+trustedProxyIps: []
 
 cookie:
   name: _oauth2_proxy_ds

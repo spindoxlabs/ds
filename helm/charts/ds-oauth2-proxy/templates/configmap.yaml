@@ -41,6 +41,12 @@ data:
     whitelist_domains = [ {{ printf ".%s" (.Values.global).baseDomain | quote }} ]
 
     reverse_proxy = true
+    {{- with (.Values.trustedProxyIps | default (.Values.global).trustedProxyIps) }}
+    trusted_proxy_ips = [ {{ range $i, $c := . }}{{ if $i }}, {{ end }}{{ $c | quote }}{{ end }} ]
+    {{- end }}
+    {{- with .Values.auth.signingAlgs }}
+    oidc_enabled_signing_algs = [ {{ range $i, $a := . }}{{ if $i }}, {{ end }}{{ $a | quote }}{{ end }} ]
+    {{- end }}
 
     set_xauthrequest = true
     pass_user_headers = true
