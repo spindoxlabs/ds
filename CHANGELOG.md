@@ -2,6 +2,65 @@
 
 <!-- version list -->
 
+## v0.8.0 (2026-12-23)
+
+### Bug Fixes
+
+- **compose**: Db-init containers state DS_ENV like their services
+  ([`cebc189`](https://github.com/spindoxlabs/ds/commit/cebc189f5c93305ff62b366dc980b9979aa107bb))
+
+- **compose**: Publish Jaeger below the ephemeral port range
+  ([`bc81b79`](https://github.com/spindoxlabs/ds/commit/bc81b79c77780aa53be86821b1f83db81d67461e))
+
+- **compose**: The real dataset-api follows DS_ENV through CELINE_ENV
+  ([`d5e558e`](https://github.com/spindoxlabs/ds/commit/d5e558e9381840436fa04f4efea5ecf0a58de5c3))
+
+- **dataset-api-mock**: Build the image from uv.lock
+  ([`e6396b8`](https://github.com/spindoxlabs/ds/commit/e6396b8faaeedf14d6009396f925898de81ca50b))
+
+- **dataset-api-mock**: Real-plane fixtures match rec-registry 0.7 and both row-policy layers
+  ([`e81a28a`](https://github.com/spindoxlabs/ds/commit/e81a28a159fa228705373bf21dbe3840bffeec80))
+
+- **ds-e2e**: Ask the decisions list read with the read-back scope
+  ([`068b361`](https://github.com/spindoxlabs/ds/commit/068b3612b185144f3052bf0955b213576a834348))
+
+- **images**: Install from each unit's uv.lock; the release re-locks
+  ([`c708337`](https://github.com/spindoxlabs/ds/commit/c7083377fbd8af62e75954ad58d6a5322292939a))
+
+- **keycloak**: Admin supersets name their service's audience
+  ([`99cd419`](https://github.com/spindoxlabs/ds/commit/99cd4194b2c2d4f680492515a16a21d092f4aa17))
+
+- **keycloak**: The real dataset-api's identity carries its audience and dataset.admin
+  ([`d590803`](https://github.com/spindoxlabs/ds/commit/d5908031521d2854149009bcdd76d038240605a3))
+
+- **oauth2-proxy**: V7.15.6
+  ([`ab6b9ea`](https://github.com/spindoxlabs/ds/commit/ab6b9ea208e8b0c3dc8220204fcf77cd71ae0d37))
+
+- **provenance**: Withhold user_did when it names a withheld subject
+  ([`277095f`](https://github.com/spindoxlabs/ds/commit/277095f9b9dbabed1610a1ab65ce382650e9a2b6))
+
+### Documentation
+
+- **rulebook**: Status after the access-log regression test
+  ([`417521c`](https://github.com/spindoxlabs/ds/commit/417521c7d4c555832070f34eb6d7fdfe16461301))
+
+### Features
+
+- A read records whom it served and why it was refused
+  ([`b652cf4`](https://github.com/spindoxlabs/ds/commit/b652cf419d923d5d5288391be2a579073e51de5e))
+
+- **oauth2-proxy**: Trusted proxies and RS256 only
+  ([`309e657`](https://github.com/spindoxlabs/ds/commit/309e6577e52b695a9371202d8dbdbcc3bbca458e))
+
+### Testing
+
+- **e2e**: Every flow runs with no skip and verifies a user story
+  ([`bb463cc`](https://github.com/spindoxlabs/ds/commit/bb463cc51f4cb63896818f840690e2908a6583e9))
+
+- **provenance**: An unfiltered granted read lists in the access log
+  ([`d0a6400`](https://github.com/spindoxlabs/ds/commit/d0a6400e8908b52e59d59c57f179d97d48a90dd7))
+
+
 ## v0.7.0 (2026-11-17)
 
 ### Documentation
