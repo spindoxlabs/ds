@@ -513,3 +513,34 @@ async def test_the_lookup_asks_the_registry_with_the_operators_token():
     before = len(seen)
     await lookup.members("op-token", "operator-1", ["community-org"], {MEMBER})
     assert len(seen) == before
+
+
+@pytest.mark.rule("L-19")
+@pytest.mark.asyncio
+async def test_an_unfiltered_granted_read_lists_in_the_access_log(client):
+    """A dataset with no row filter (community data) is served with no subject lists.
+
+    The data plane reports `authorized_subject_ids: null` by contract for such a read,
+    and the row keeps the null. Listing the log must still answer, with no subject named
+    or counted: v0.7.0 answered 500 here.
+    """
+    await ingest(
+        client,
+        read(
+            "q-open",
+            data_product_id="urn:dataset:community-kpi",
+            outcome="served",
+            purpose=["statistics"],
+            row_count=21,
+            authorized_subject_ids=None,
+        ),
+    )
+    r = await client.get(
+        "/audit/log?dataset_id=urn:dataset:community-kpi", headers=COMMUNITY_OPERATOR
+    )
+    assert r.status_code == 200, r.text
+    [entry] = r.json()
+    assert entry["rows_returned"] == 21
+    assert entry["subject_ids"] == []
+    assert entry["subject_count"] is None
+    assert entry["served_subject_ids"] is None
